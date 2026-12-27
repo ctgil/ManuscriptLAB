@@ -5,8 +5,55 @@
     "max_member_bytes": 8388608,
     "max_total_read_bytes": 67108864,
     "max_total_declared_bytes": 209715200,
-    "excluded_epub_types": ["toc", "landmarks", "page-list", "loi", "lot", "titlepage", "halftitlepage", "copyright-page", "dedication", "epigraph", "foreword", "preface", "acknowledgments", "colophon", "imprint", "frontmatter", "backmatter", "index", "glossary", "bibliography", "afterword", "appendix", "credits", "contributors", "other-credits", "errata", "seriespage", "cover"],
-    "excluded_guide_types": ["cover", "title-page", "toc", "index", "glossary", "acknowledgements", "acknowledgments", "bibliography", "colophon", "copyright-page", "dedication", "epigraph", "foreword", "loi", "lot", "notes", "preface"],
+    "excluded_epub_types": [
+      "toc",
+      "landmarks",
+      "page-list",
+      "loi",
+      "lot",
+      "titlepage",
+      "halftitlepage",
+      "copyright-page",
+      "dedication",
+      "epigraph",
+      "foreword",
+      "preface",
+      "acknowledgments",
+      "colophon",
+      "imprint",
+      "frontmatter",
+      "backmatter",
+      "index",
+      "glossary",
+      "bibliography",
+      "afterword",
+      "appendix",
+      "credits",
+      "contributors",
+      "other-credits",
+      "errata",
+      "seriespage",
+      "cover"
+    ],
+    "excluded_guide_types": [
+      "cover",
+      "title-page",
+      "toc",
+      "index",
+      "glossary",
+      "acknowledgements",
+      "acknowledgments",
+      "bibliography",
+      "colophon",
+      "copyright-page",
+      "dedication",
+      "epigraph",
+      "foreword",
+      "loi",
+      "lot",
+      "notes",
+      "preface"
+    ],
     "scene_break_pattern": "^[\\s*#~•·⁂◆◇—–\\-_=+.]{1,20}$"
   },
   "segmentation": {
@@ -23,12 +70,49 @@
     "mattr_dialogue_policy": "all_eligible_words",
     "rate_per": 10000,
     "concordance_sample": 12,
-    "context_chars": 80
+    "context_chars": 80,
+    "family_overlap_ratio": 0.5,
+    "story_terms": [],
+    "character_names": [],
+    "local_echo": {
+      "sentence_window": 5,
+      "min_count": 3
+    }
   },
   "syntax": {
-    "pos_prefix_lengths": [3, 4],
-    "temporal_marks": ["before", "after", "when", "while", "as", "once", "until", "since", "whenever"],
-    "filter_verb_lemmas": ["see", "hear", "feel", "notice", "watch", "realize", "realise", "wonder", "think", "know", "seem", "smell", "sense", "observe", "decide", "remember"],
+    "pos_prefix_lengths": [
+      3,
+      4
+    ],
+    "temporal_marks": [
+      "before",
+      "after",
+      "when",
+      "while",
+      "as",
+      "once",
+      "until",
+      "since",
+      "whenever"
+    ],
+    "filter_verb_lemmas": [
+      "see",
+      "hear",
+      "feel",
+      "notice",
+      "watch",
+      "realize",
+      "realise",
+      "wonder",
+      "think",
+      "know",
+      "seem",
+      "smell",
+      "sense",
+      "observe",
+      "decide",
+      "remember"
+    ],
     "opening_burst_window": 5,
     "opening_burst_min": 3,
     "promote_min_count": 3
@@ -45,11 +129,31 @@
   "ranking": {
     "top_n_per_rule": 5,
     "max_locations_per_evidence": 12,
-    "weights": {"count": 1.0, "section_spread": 2.0, "burst": 1.5, "specificity": 1.0}
+    "weights": {
+      "count": 1.0,
+      "section_spread": 2.0,
+      "burst": 1.5,
+      "specificity": 1.0
+    },
+    "category_weights": {
+      "dialogue_tag": 0.3,
+      "character_name": 0.3,
+      "grammatical_common": 0.35,
+      "story_term": 0.5,
+      "pronoun_opener": 0.3,
+      "article_opener": 0.4,
+      "name_opener": 0.3,
+      "sequential_actions": 0.5
+    },
+    "select_downweighted": false
   },
   "editorial": {
     "endpoint": "http://127.0.0.1:11434",
-    "allowed_models": ["gpt-oss:20b", "qwen3:30b", "gemma3:27b"],
+    "allowed_models": [
+      "gpt-oss:20b",
+      "qwen3:30b",
+      "gemma3:27b"
+    ],
     "num_ctx": 32768,
     "prompt_budget_bytes": 32000,
     "max_output_tokens": 2048,
@@ -64,8 +168,19 @@
     "max_findings_per_packet": 8,
     "max_response_bytes": 65536,
     "packet_occurrences": 6,
-    "context_paragraphs": 1,
+    "excerpt_sentences_before": 1,
+    "excerpt_sentences_after": 1,
+    "full_paragraph_max_words": 80,
+    "representative": {
+      "concentrated": 2,
+      "possibly_intentional": 2
+    },
     "control_packets": 1,
     "retain_packets": true
+  },
+  "clustering": {
+    "sentence_window": 10,
+    "paragraph_window": 3,
+    "min_occurrences": 3
   }
 }

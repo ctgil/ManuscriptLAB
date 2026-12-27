@@ -116,3 +116,19 @@ def subtree_span(tokens_by_i: dict[int, Tok], children: dict[int, list[int]], ro
         lo, hi = min(lo, i), max(hi, i)
         stack.extend(children.get(i, []))
     return lo, hi
+
+
+def clusters(positions: list[int], window: int, min_count: int) -> list[tuple[int, int]]:
+    """Index ranges [i, j] (inclusive, into sorted `positions`) where >= min_count items fall within
+    `window` consecutive units (positions[j] - positions[i] < window); overlapping windows are merged."""
+    out: list[list[int]] = []
+    j = 0
+    for i in range(len(positions)):
+        while positions[i] - positions[j] >= window:
+            j += 1
+        if i - j + 1 >= min_count:
+            if out and j <= out[-1][1]:
+                out[-1][1] = i
+            else:
+                out.append([j, i])
+    return [(a, b) for a, b in out]

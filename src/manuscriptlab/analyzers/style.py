@@ -164,6 +164,7 @@ def analyze(corpus: Corpus, cfg: dict) -> AnalyzerResult:
         "eligible_words": total,
         "sentences": len(sent_lengths),
         "sentence_length_words": describe(sent_lengths),
+        "sentence_length_histogram": _histogram(sent_lengths),
         "sentence_length_by_mode": {k: describe(v) for k, v in mode_lengths.items()},
         "paragraph_length_words": describe(para_words),
         "paragraph_length_sentences": describe(para_sents),
@@ -175,7 +176,9 @@ def analyze(corpus: Corpus, cfg: dict) -> AnalyzerResult:
         "rolling_windows": windows,
         "rolling_window_policy": {"window_words": W, "stride": S, "complete": len(complete), "incomplete": len(windows) - len(complete)},
         "per_section": {sid: {"words": corpus.section_words[sid],
-                              "sentence_length_words": describe([x[3] for x in sentence_seq if x[0] == sid])}
+                              "sentence_length_words": describe([x[3] for x in sentence_seq if x[0] == sid]),
+                              "dialogue_word_share": rate(sum(1 for x in stream if x[0].section_id == sid and x[3] == "dialogue"),
+                                                          corpus.section_words[sid], 1)}
                         for sid in corpus.section_ids},
         "shift_candidates": shift_candidates,
     }
@@ -183,3 +186,15 @@ def analyze(corpus: Corpus, cfg: dict) -> AnalyzerResult:
                 "processed_sentences": len(sent_lengths), "windows_complete": len(complete),
                 "windows_incomplete": len(windows) - len(complete)}
     return AnalyzerResult(ID, VERSION, config_sha, metrics, evidence, warnings, coverage)
+
+
+BUCKETS = [(1, 5), (6, 10), (11, 15), (16, 20), (21, 30), (31, 40), (41, None)]
+
+
+def _histogram(lengths: list[int]) -> list[dict]:
+    n = len(lengths)
+    out = []
+    for lo, hi in BUCKETS:
+        c = sum(1 for x in lengths if x >= lo and (hi is None or x <= hi))
+        out.append({"bucket": f"{lo}-{hi}" if hi else f"{lo}+", "count": c, "share": round(c / n, 4) if n else None})
+    return out

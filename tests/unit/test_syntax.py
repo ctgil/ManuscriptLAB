@@ -127,3 +127,86 @@ def test_all_analyzer_hits_are_forward_and_in_range(make_corpus):
                     assert s.start <= h.start and h.end <= s.end, (e.pattern_id, h)
                 n += 1
     assert n > 0
+
+
+# ---------------------------------------------------------------- quality iteration 1: temporal families (item 9)
+@pytest.mark.parametrize("sentence,expected", [
+    ("Before she'd even reached the gate, the dog was barking.", ["Before she'd even reached the gate"]),
+    ("The dog was barking before she’d even reached the gate.", ["before she’d even reached the gate"]),
+    ("She was out of the truck before he had even cut the engine.", ["before he had even cut the engine"]),
+    ("He took it back before they'd gone ten steps.", ["before they'd gone ten steps"]),
+    ("She waited until they'd signed it.", ["until they'd signed it"]),
+    ("By the time she'd found the key, the light was gone.", ["By the time she'd found the key"]),
+    ("She'd barely sat down before the phone rang.", ["She'd barely sat down before the phone rang"]),
+    ("No sooner had she sat down than the phone rang.", ["No sooner had she sat down than the phone rang"]),
+    # near misses
+    ("She left before he arrived.", []),                       # simple past, not anticipatory
+    ("She'd have gone before he asked.", []),                  # 'd = would, subordinate clause simple past
+    ("“Before I'd even had coffee,” she said, “Paige called.”", []),  # dialogue excluded
+    ("Before dawn she had reached the gate.", []),             # prepositional 'before'
+])
+def test_syn01_anticipatory(make_corpus, sentence, expected):
+    assert matches(make_corpus, sentence, "SYN01-ANTICIPATORY") == expected
+
+
+def test_syn01_anticipatory_variants_recorded(make_corpus):
+    doc, corpus, cfg = make_corpus([["Before she'd even reached the gate, the dog barked.",
+                                     "She waited until they'd signed it.", "By the time she'd found the key, it was dark."]])
+    res = syntax.analyze(corpus, cfg)
+    ev = next(e for e in res.evidence if e.pattern_id == "SYN01-ANTICIPATORY")
+    assert ev.extra["variants"] == {"before_even": 1, "by_the_time": 1, "until": 1}
+
+
+@pytest.mark.parametrize("sentence,opener,trailing", [
+    ("When the bell rang, Tomas stood.", ["When the bell rang"], []),
+    ("Tomas stood when the bell rang.", [], ["when the bell rang"]),
+    ("She waited until they'd signed it.", [], ["until they'd signed it"]),
+])
+def test_syn01_opener_vs_trailing(make_corpus, sentence, opener, trailing):
+    assert matches(make_corpus, sentence, "SYN01-TEMPORAL-OPENER") == opener
+    assert matches(make_corpus, sentence, "SYN01-TEMPORAL-TRAILING") == trailing
+
+
+# ---------------------------------------------------------------- participial families (item 4)
+@pytest.mark.parametrize("sentence,family,expected", [
+    ("Pointing with his cup, he nodded.", "SYN02-VBG-INITIAL", ["Pointing with his cup"]),
+    ("She left, slamming the door.", "SYN02-VBG-TRAILING", ["slamming the door"]),
+    ("Stung by the remark, she left.", "SYN02-VBN", ["Stung by the remark"]),
+    ("Having finished the coffee, she stood.", "SYN02-PERFECT", ["Having finished the coffee"]),
+    ("Tired, cold, and hungry, she sat.", "SYN02-ADJ-INITIAL", ["Tired, cold, and hungry"]),
+    ("She left slamming the door.", "SYN02-VBG-TRAILING", []),           # no comma: not supplementary
+    ("While walking home, she sang.", "SYN02-VBG-INITIAL", []),          # has a marker
+])
+def test_syn02_families(make_corpus, sentence, family, expected):
+    assert matches(make_corpus, sentence, family) == expected
+
+
+def test_syn02_umbrella_keeps_v01_definition(make_corpus):
+    """Umbrella stays a measurement of VBG/VBN only (perfect/adjectival are new families)."""
+    s = "Pointing with his cup, he nodded."
+    assert matches(make_corpus, s, "SYN02-PARTICIPIAL") == ["Pointing with his cup"]
+    assert matches(make_corpus, "Having finished the coffee, she stood.", "SYN02-PARTICIPIAL") == []
+
+
+# ---------------------------------------------------------------- triple sub-types (item 3)
+@pytest.mark.parametrize("sentence,family", [
+    ("She dropped into the chair, opened the laptop, and turned it toward him.", "SYN03-TRIPLE-ACTIONS"),
+    ("The shelf held rope, lamp oil, and two hundred yards of canvas.", "SYN03-TRIPLE-LIST"),
+    ("She was quiet, careful, and sure.", "SYN03-TRIPLE-RHETORICAL"),
+    ("The room was cold, dark, and silent.", "SYN03-TRIPLE-RHETORICAL"),
+    # known limitation: adverb series ("slowly, softly, and deliberately") parse as sibling advmods, not a conj chain
+])
+def test_syn03_triple_subtypes(make_corpus, sentence, family):
+    others = {"SYN03-TRIPLE-ACTIONS", "SYN03-TRIPLE-LIST", "SYN03-TRIPLE-RHETORICAL"} - {family}
+    assert len(matches(make_corpus, sentence, family)) == 1
+    assert all(matches(make_corpus, sentence, o) == [] for o in others)
+    assert len(matches(make_corpus, sentence, "SYN03-TRIPLE")) == 1  # umbrella measurement preserved
+
+
+def test_syn04_opener_categories(make_corpus):
+    doc, corpus, cfg = make_corpus([["She stood. She waited. She left. The yard was dark. The dog slept. The gate held.",
+                                     "Mara stood. Mara waited. Mara left."]])
+    cats = {e.pattern_id: e.extra.get("rank_category") for e in syntax.analyze(corpus, cfg).evidence
+            if e.pattern_id.startswith("SYN04")}
+    assert cats == {"SYN04-OPENER-BURST:she": "pronoun_opener", "SYN04-OPENER-BURST:the": "article_opener",
+                    "SYN04-OPENER-BURST:mara": "name_opener"}

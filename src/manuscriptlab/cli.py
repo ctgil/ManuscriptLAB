@@ -55,7 +55,8 @@ def cmd_diagnose(a) -> int:
                                        "delivered": [], "note": "Diagnose mode: no editorial model was run."})
     write_json(out / "dispositions.json", {"schema_version": "1.0", "run_id": run_id, "dispositions": []})
     write_json(out / "manifest.json", manifest)
-    (out / "review.md").write_text(render(manifest, dx.evidence, None, headings_by_section(dx.doc)), encoding="utf-8")
+    (out / "review.md").write_text(render(manifest, dx.evidence, None, headings_by_section(dx.doc),
+                                                  {r.analyzer_id: r.metrics for r in dx.results}, dx.doc.block_index()), encoding="utf-8")
     print(f"{manifest['status']}: {out / 'review.md'}")
     if not ok:
         print("Input file changed during the run!", file=sys.stderr)

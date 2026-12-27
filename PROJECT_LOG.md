@@ -88,6 +88,37 @@ spaCy 3.8.21, en_core_web_md 3.8.0, thinc 10.0.0, numpy 2.5.5, pytest 8.4.2 (dev
 - Side effect: fronted-thought tags ("…, she realized.") now count as SYN05 filter constructions.
 - The anchor validator worked as designed: it stopped the run rather than emit a bad span.
 
+### Quality iteration 1 (2026-12-27) — private manuscript, owner-authorized read (D38)
+**Baseline preserved** (D39): `runs/for-diag-002` (diagnose, v0.1 + SYN05 fix) and `runs/for-review-base-001` (gpt-oss:20b, prompt-0.1.1, 10 packets: 9 evidence + 1 control), recorded **before** any detector change. Baseline editorial: COMPLETE 10/10, 3 delivered, 6 rejected (4 quote/offset mismatch, 2 anchor outside supplied spans), 7 abstentions, 1 anchor corrected. Provisional assessment: 0/3 useful, 3/3 false positive (SYN05 cognition verb read as a filter; ED01 "retain the similes" non-finding; SYN04 'The' openers with invented example prose). The LEX01 name + "said" packet was correctly abstained on as a standard tag. Baseline SYN01 caught 0 of the 10 trailing "before/until … had/'d" sentences in the book.
+
+**Implemented** (each with its own synthetic tests; fixtures are original):
+1. LEX01 families (D40). 2. Rank categories, down-weighting without deletion (D41). 3. SYN03 triple split. 4. SYN02 family split (D42). 5. Local echo plus rolling clusters (D43). 6. Per-chapter densities. 7. Complete-sentence excerpts (D44). 8. Typical / concentrated / possibly-intentional representatives. 9. `SYN01-ANTICIPATORY` (before/until + had/'d incl. curly ’d, "had even", "barely … before", "no sooner … than", "by the time … had"; dialogue and simple past excluded). 10. Prose profile in the report (sentence-length histogram, lengths by quote label, dialogue/narration share, MATTR overall and per chapter). Plus a `compare` command (numbers only) and the D45 numeric-claim fix.
+
+**Tests:** offline **187 passed, 2 deselected**; live (`-m live`) 2 passed. Gold suite `runs/eval-002` vs `eval-001` (arm B): recall unchanged 9/11, precision 9/27 → 9/30 (3 more predicted spans from the new sub-families), negative-control FP 0/6 unchanged.
+
+**Revised runs (same manuscript SHA `0d689e77…`, same model and budget):** `runs/for-diag-003` + `runs/for-review-rev-001` (before D45 and the selection change), then the final `runs/for-diag-004` + `runs/for-review-rev-002`. Diagnose took 4.4 s at ≈ 740 MB peak RSS.
+
+| Measure | Baseline | Revised (final) |
+|---|---|---|
+| Promoted candidates | 1,771 (LEX01 1,749) | 1,163 (LEX01 1,137; 269 families absorb 882 n-grams) |
+| Promoted by category | all "distinctive" | distinctive 310, story_term 403, grammatical_common 311, character_name 84, dialogue_tag 41, openers 13, sequential_actions 1 |
+| Selected for review | 19 (5 LEX01 n-grams, 5 opener bursts) | 17 (4 families + local echo; no openers, no dialogue tags) |
+| Detection coverage (baseline promoted spans still promoted) | — | 100 % for every rule except SYN02 167/168 and SYN03 439/440 |
+| New coverage | — | SYN01-ANTICIPATORY 6 (before 4, until 2); TEMPORAL-TRAILING 375 measured; local echo 304 hits in 95 clusters |
+| Prompt tokens (10 packets) | 64,639 | 42,235 (−35 %); mean prompt 24.9 KB → 16.2 KB |
+| Model latency | 53.3 s | 40.1 s |
+| Delivered / rejected | 3 / 6 | 8 / 0 (rev-001: 6 / 2, both numeric-claim) |
+| Mean anchor length | 38 chars | 123 chars (whole sentences) |
+| Useful (provisional) | 0/3 | 2/8 (trailing VBG participles; a 2-word action phrase ×17) |
+| False positive (provisional) | 3/3 | 6/8 |
+
+Re-validating the stored raw responses with the final validator (no new inference): baseline still 3 accepted / 6 rejected, rev-001 7 / 1. So the drop in rejections comes from the packet changes, not from validator leniency.
+
+**Provisional reading of the 17 selected candidates:** 4 worth an author's review (local echo clusters, the ×17 action phrase, monotony runs, trailing VBG), 3 uncertain, 10 not (baseline: 2/19). Of the next 25 by rank, 8 worth a look (baseline 1/25). Still noisy: setting/object phrases outside the noun-only story_term rule (preposition + article phrases, verb + prop phrases), and an animal's name not tagged as PROPN (add such names to `lexical.character_names` in a private override). SYN05 and ED01 packets remain false positives, which is a model/rubric problem not a detector one.
+
+**Not changed:** no manuscript modified, no cloud inference, no Hermes, no deferred modules. Labels: `runs/labels-*.provisional.json` (Claude-provisional, D46); `runs/labels-rev-002.owner-template.json` for the owner.
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
-- No private manuscript was opened, read or transmitted. epub-editor `reviews/` not opened; epub-editor and other projects unchanged.
+- Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.
+- Owner human assessment of iteration-1 findings (template provided).

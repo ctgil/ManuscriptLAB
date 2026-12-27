@@ -130,7 +130,8 @@ def execute_review(epub: Path, cfg: dict, out: Path, adapter, mode: str, plan_fn
                                                              "reason": None, "revised_recommendation": None, "timestamp": None}
                                                             for f in st.delivered]})
     write_json(out / "manifest.json", manifest)
-    (out / "review.md").write_text(render(manifest, dx.evidence, summary, headings), encoding="utf-8")
+    (out / "review.md").write_text(render(manifest, dx.evidence, summary, headings,
+                                                  {r.analyzer_id: r.metrics for r in dx.results}, dx.doc.block_index()), encoding="utf-8")
     print(f"{status}: {out / 'review.md'} ({evaluated}/{planned} packets; {len(st.delivered)} delivered, "
           f"{summary['rejected_count']} rejected){' [SIMULATED]' if adapter.simulated else ''}")
     if st.stop_reason:
@@ -225,6 +226,13 @@ def cmd_evaluate(a) -> int:
     return run_evaluation(Path(a.suite), Path(a.out), [Path(f) for f in (a.findings or [])])
 
 
+def cmd_compare(a) -> int:
+    from .compare import run_compare
+    opt = lambda x: Path(x) if x else None
+    return run_compare(Path(a.base), Path(a.new), opt(a.base_review), opt(a.new_review), opt(a.base_labels),
+                       opt(a.new_labels), Path(a.out))
+
+
 def register(sub) -> None:
     def model_args(p, required=True):
         p.add_argument("--model", required=required, help="Exact installed local Ollama tag (e.g. gpt-oss:20b)")
@@ -255,3 +263,12 @@ def register(sub) -> None:
     e.add_argument("--out", required=True)
     e.add_argument("--findings", action="append", help="findings.json from a review/smoke run to score (repeatable)")
     e.set_defaults(func=cmd_evaluate)
+    c = sub.add_parser("compare", help="Numbers-only comparison of a baseline and a revised run (no manuscript text)")
+    c.add_argument("--base", required=True, help="baseline diagnose (or review) run dir")
+    c.add_argument("--new", required=True, help="revised diagnose (or review) run dir")
+    c.add_argument("--base-review", help="baseline review run dir (editorial measures)")
+    c.add_argument("--new-review", help="revised review run dir")
+    c.add_argument("--base-labels", help="labels JSON for the baseline review findings")
+    c.add_argument("--new-labels", help="labels JSON for the revised review findings")
+    c.add_argument("--out", required=True, help="output JSON file (must not exist)")
+    c.set_defaults(func=cmd_compare)

@@ -56,20 +56,44 @@ def parse_envelope(raw: str, packet: dict, max_findings: int, max_bytes: int) ->
 
 
 def _numbers(text: str) -> set[str]:
-    return {n.rstrip(".") for n in re.findall(r"\d+(?:\.\d+)?", text)}
+    """Numbers as written; thousands separators removed ("1,000" -> "1000")."""
+    return {n.replace(",", "").rstrip(".") for n in re.findall(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", text)}
+
+
+def _walk_numbers(obj, nums: set[str]) -> None:
+    if isinstance(obj, bool):
+        return
+    if isinstance(obj, (int, float)):
+        nums.add(str(obj))
+        if isinstance(obj, float):
+            if obj.is_integer():
+                nums.add(str(int(obj)))
+            nums.update({f"{obj:.1f}", f"{obj:.2f}", str(round(obj))})
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            _walk_numbers(v, nums)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk_numbers(v, nums)
 
 
 def _allowed_numbers(packet: dict) -> set[str]:
-    nums = set()
-    for e in packet["model_view"]["evidence"]:
-        for v in [e["occurrence_total"], e["affected_sections"], e["eligible_sections"], *e["metric"].values()]:
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                nums.add(str(v))
-                if isinstance(v, float) and v.is_integer():
-                    nums.add(str(int(v)))
-                if isinstance(v, float):
-                    nums.update({f"{v:.1f}", f"{v:.2f}", str(round(v))})
-    nums.add(str(len(packet["model_view"]["anchor_menu"])))
+    """Numbers the model may cite: every numeric value in the packet's evidence entries (metrics, densities,
+    family member counts), numbers stated in the coverage note, counts of supplied occurrences/excerpts,
+    numbers in supplied section headings, and the rate units used in the packet (1,000 and 10,000 words)."""
+    view = packet["model_view"]
+    nums: set[str] = {"1000", "10000"}
+    for e in view["evidence"]:
+        _walk_numbers({k: v for k, v in e.items() if k != "false_positive_notes"}, nums)
+    nums |= _numbers(view.get("coverage_note", ""))
+    nums.add(str(len(view["anchor_menu"])))
+    nums.add(str(sum(1 for a in view["anchor_menu"] if a.get("kind") == "occurrence")))
+    nums.add(str(len(view.get("excerpts", []))))
+    for x in view.get("excerpts", []):   # chapter numbers in supplied headings ("Chapter 8")
+        nums |= _numbers(x.get("section") or "")
+    for e in view["evidence"]:
+        if isinstance(e.get("peak_density"), dict):
+            nums |= _numbers(e["peak_density"].get("section") or "")
     return nums
 
 
@@ -134,6 +158,9 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
                 return "quote does not match source at offsets"
             else:
                 return "quote not found in source paragraph"
+        spans = packet.get("supplied_spans")
+        if spans is not None and not any(s0 <= a["start"] and a["end"] <= e0 for s0, e0 in spans.get(a["paragraph_id"], [])):
+            return "anchor outside supplied spans"
         fixed.append(a)
     f["anchors"] = fixed
     allowed = _allowed_numbers(packet)

@@ -14,7 +14,60 @@ def _quote(q: str) -> str:
     return "“" + md(q) + "” _(extracted text)_"
 
 
-def render(manifest: dict, evidence: list[dict], findings: dict | None, headings: dict[str, str]) -> str:
+def _in_context(blocks, loc) -> str:
+    """The full sentence(s) containing an occurrence, with the occurrence in bold."""
+    if not blocks or loc["paragraph_id"] not in blocks:
+        return _quote(loc["quote"])
+    b = blocks[loc["paragraph_id"]]
+    ss = [s for s in b.sentences if s.start < loc["end"] and loc["start"] < s.end] or []
+    if not ss:
+        return _quote(loc["quote"])
+    a, z = ss[0].start, ss[-1].end
+    t = b.text
+    return ("“" + md(t[a:loc["start"]]) + "**" + md(t[loc["start"]:loc["end"]]) + "**" + md(t[loc["end"]:z])
+            + "” _(extracted text; occurrence in bold)_")
+
+
+def _profile(metrics: dict, inv: dict, headings: dict) -> list[str]:
+    st, lx = metrics.get("style", {}), metrics.get("lexical", {})
+    if not st:
+        return []
+    L = ["### Prose profile (measured; descriptive, not a quality score)", ""]
+    d = st["sentence_length_words"]
+    L.append(f"- Sentence length (words): mean {d['mean']:.1f}, median {d['median']:g}, middle 80% {d['q10']:g}–{d['q90']:g}, "
+             f"range {d['min']}–{d['max']} (n = {d['n']:,}).")
+    if st.get("sentence_length_histogram"):
+        L.append("- Distribution: " + " · ".join(f"{h['bucket']}: {h['count']:,} ({h['share']:.0%})"
+                                               for h in st["sentence_length_histogram"]) + ".")
+    bym = st.get("sentence_length_by_mode", {})
+    L.append("- Mean sentence length by quote label: " + ", ".join(
+        f"{k} {v['mean']:.1f} (n {v['n']:,})" for k, v in bym.items() if v.get("n")) + ".")
+    share = st.get("word_share_by_quote_label", {})
+    modes = inv.get("sentence_modes", {})
+    L.append("- Dialogue vs narration: " + ", ".join(f"{k} {v:.1%} of words" for k, v in share.items() if v is not None)
+             + "; sentences " + ", ".join(f"{k} {v:,}" for k, v in modes.items()) + ".")
+    m = lx.get("mattr", {})
+    per = {k: v["value"] for k, v in lx.get("mattr_per_section", {}).items() if v.get("value") is not None}
+    if m.get("value") is not None:
+        lo = min(per, key=per.get) if per else None
+        hi = max(per, key=per.get) if per else None
+        L.append(f"- Lexical diversity (MATTR, {m['window']}-word window): {m['value']:.3f} overall"
+                 + (f"; by chapter {per[lo]:.3f} ({md(headings.get(lo, lo))}) to {per[hi]:.3f} ({md(headings.get(hi, hi))})" if per else "")
+                 + ". Diversity is not a quality ranking.")
+    ps = st.get("per_section", {})
+    if ps:
+        L += ["", "| Section | Words | Mean sentence length | Dialogue share | MATTR |", "|---|---|---|---|---|"]
+        for sid, v in ps.items():
+            mean = v["sentence_length_words"]["mean"]
+            L.append(f"| {md(headings.get(sid, sid))} | {v['words']:,} | {'' if mean is None else format(mean, '.1f')} | "
+                     f"{'' if v.get('dialogue_word_share') is None else format(v['dialogue_word_share'], '.0%')} | "
+                     f"{format(per[sid], '.3f') if sid in per else ''} |")
+    L.append("")
+    return L
+
+
+def render(manifest: dict, evidence: list[dict], findings: dict | None, headings: dict[str, str],
+           metrics: dict | None = None, blocks: dict | None = None) -> str:
     inv = manifest["inventory"]
     L = []
     title = manifest["input"].get("title") or manifest["input"]["file_name"]
@@ -43,6 +96,7 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
               f"- Findings: **{len(fs['delivered'])} delivered** (validated), {fs['rejected_count']} rejected by validation, "
               f"{fs['duplicates_merged']} merged as duplicates, {fs['abstentions']} abstentions."]
     L.append("")
+    L += _profile(metrics or {}, inv, headings)
     # ---------------- Scope and coverage
     L += ["## 2. Scope, coverage and data quality", ""]
     L += ["| Section | Member | Heading | Paragraphs |", "|---|---|---|---|"]
@@ -78,20 +132,37 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
               f"- Count: **{e['occurrence_total']}** in {e['affected_sections']}/{e['eligible_sections']} sections "
               f"({', '.join(f'{k}: {v}' for k, v in e['section_counts'].items())}); rate {rate}.",
               f"- Rank {e['rank']} (score {e['rank_score']}, heuristic, not a confidence); "
-              f"{'selected for editorial review' if e['selected'] else 'not selected (per-rule cap)'}.",
+              f"{'selected for editorial review' if e['selected'] else 'not selected (per-rule cap)'}"
+              + (f"; ranking reduced ×{e['rank_adjustment']['weight']} as {e['rank_adjustment']['category'].replace('_', ' ')}"
+                 if e.get("rank_adjustment") else "") + ".",
               f"- Locations in evidence record: {len(e['locations'])} of {e['occurrence_total']}"
               + (f" — {md(e['sampling'])}" if e["sampling"] else " (complete)")
               + f"; representative instances below: {min(6, len(e['locations']))}."]
+        if e.get("extra", {}).get("members"):
+            L.append("- Family members (original counts): " + "; ".join(f"“{md(m['label'])}” {m['count']}" for m in e["extra"]["members"][:8])
+                     + (" …" if len(e["extra"]["members"]) > 8 else "") + ".")
+        dn = e.get("section_density")
+        if dn:
+            peaks = ", ".join(f"{md(headings.get(s, s))} {dn['per_section'][s]}" for s in dn["peak_sections"][:3])
+            L.append(f"- Density per 1,000 words: {dn['overall']} overall; highest {dn['max']} in {md(headings.get(dn['max_section'], dn['max_section']))}"
+                     + (f"; peaks (≥ 2× overall): {peaks}" if peaks else "") + ".")
+        lc = e.get("local_clusters") or {}
+        sw = lc.get("sentence_window")
+        if sw and sw["clusters"]:
+            t0 = sw["top"][0]
+            L.append(f"- Local clusters: {sw['clusters']} (≥ {sw['min_occurrences']} within {sw['window']} sentences); largest "
+                     f"{t0['count']} occurrences over {t0['span_units']} sentences ({t0['first_paragraph']}–{t0['last_paragraph']}).")
         for loc in e["locations"][:6]:
-            L.append(f"  - `{loc['paragraph_id']}`[{loc['start']}:{loc['end']}] ({md(headings.get(loc['paragraph_id'][:5], ''))}): {_quote(loc['quote'])}")
+            L.append(f"  - `{loc['paragraph_id']}`[{loc['start']}:{loc['end']}] ({md(headings.get(loc['paragraph_id'][:5], ''))}): {_in_context(blocks, loc)}")
         if e["notes"]:
             L.append(f"- False-positive notes: {md(' '.join(e['notes']))}")
         L.append("")
     if rest:
         L += [f"Other promoted candidates not selected for review ({len(rest)}; first 25 shown, all in evidence.jsonl):", "",
-              "| Evidence | Rule | Pattern | Count | Sections |", "|---|---|---|---|---|"]
+              "| Evidence | Rule | Pattern | Count | Sections | Ranking note |", "|---|---|---|---|---|---|"]
         L += [f"| {e['evidence_id']} | {e['rule_id']} | {md(e['label'])[:60]} | {e['occurrence_total']} | "
-              f"{e['affected_sections']}/{e['eligible_sections']} |" for e in rest[:25]]
+              f"{e['affected_sections']}/{e['eligible_sections']} | "
+              f"{md(e['rank_adjustment']['category'].replace('_', ' ')) if e.get('rank_adjustment') else ''} |" for e in rest[:25]]
         L.append("")
     # ---------------- Recommendations
     L += ["## 4. Editorial interpretation and suggested actions", ""]

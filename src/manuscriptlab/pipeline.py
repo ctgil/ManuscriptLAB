@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .analyzers import lexical, style, syntax
-from .analyzers.common import AnalyzerResult, Corpus, EvidenceDraft
+from .analyzers.common import AnalyzerResult, Corpus, EvidenceDraft, clusters
 from .config import RULES_DIR, sha256_file, sha256_obj
 from .document import Document
 from .ingest import ingest, inventory
@@ -56,6 +56,42 @@ def _burst(hits, corpus: Corpus, window=5) -> float:
     return min(1.0, best / 3)
 
 
+def _densities(hits, sec_of, corpus: Corpus) -> dict | None:
+    """Chapter-length-normalized densities (occurrences per 1,000 eligible words of each section)."""
+    if not hits or corpus.total_words == 0:
+        return None
+    counts: dict[str, int] = {}
+    for h in hits:
+        counts[sec_of[h.paragraph_id]] = counts.get(sec_of[h.paragraph_id], 0) + 1
+    overall = len(hits) * 1000 / corpus.total_words
+    per = {sid: round(counts.get(sid, 0) * 1000 / wds, 3) for sid, wds in corpus.section_words.items() if wds}
+    vals = list(per.values())
+    mean = sum(vals) / len(vals)
+    sd = math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals))
+    peaks = sorted((sid for sid, v in per.items() if counts.get(sid, 0) >= 2 and v >= 2 * overall), key=lambda s: -per[s])
+    return {"unit": "per 1,000 eligible words", "overall": round(overall, 3), "per_section": per,
+            "max": max(vals), "max_section": max(per, key=per.get), "max_to_overall": round(max(vals) / overall, 3),
+            "cv_across_sections": round(sd / mean, 3) if mean else None, "peak_sections": peaks}
+
+
+def _local_clusters(hits, sent_pos, corpus: Corpus, cl: dict) -> dict:
+    """Rolling-window repetition clusters over sentence and paragraph positions (reading order)."""
+    out = {}
+    for unit, window, key in (("sentence", cl["sentence_window"], lambda h: sent_pos.get(h.sentence_id)),
+                              ("paragraph", cl["paragraph_window"], lambda h: corpus.para_pos[h.paragraph_id])):
+        hs = sorted((h for h in hits if key(h) is not None), key=key)
+        pos = [key(h) for h in hs]
+        cs = clusters(pos, window, cl["min_occurrences"])
+        top = sorted(cs, key=lambda c: (-(c[1] - c[0] + 1), c[0]))[:3]
+        out[f"{unit}_window"] = {"window": window, "min_occurrences": cl["min_occurrences"], "clusters": len(cs),
+                                 "occurrences_in_clusters": sum(b - a + 1 for a, b in cs),
+                                 "max_cluster": max((b - a + 1 for a, b in cs), default=0),
+                                 "top": [{"count": b - a + 1, "first_paragraph": hs[a].paragraph_id,
+                                          "last_paragraph": hs[b].paragraph_id, "span_units": pos[b] - pos[a] + 1}
+                                         for a, b in top]}
+    return out
+
+
 def _sample(n: int, k: int) -> list[int]:
     if n <= k:
         return list(range(n))
@@ -68,6 +104,9 @@ def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[Ana
     texts = {p.paragraph_id: p.text for p in corpus.paragraphs}
     sec_of = {p.paragraph_id: p.section_id for p in corpus.paragraphs}
     eligible_sections = len(corpus.section_ids)
+    cw = rk.get("category_weights", {})
+    cl = cfg["clustering"]
+    sent_pos = {s.sentence.sentence_id: i for i, (_, s) in enumerate(corpus.sentences())}
     drafts: list[tuple[AnalyzerResult, EvidenceDraft]] = [(r, d) for r in results for d in r.evidence]
     drafts.sort(key=lambda x: (x[1].rule_id, x[1].analyzer, x[1].pattern_id))
     records = []
@@ -84,9 +123,11 @@ def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[Ana
                  "end": hits[i].end, "quote": texts[hits[i].paragraph_id][hits[i].start:hits[i].end],
                  **({"group": hits[i].group} if hits[i].group is not None else {})} for i in idx]
         score = None
+        cat = d.extra.get("rank_category")
+        weight = cw.get(cat, 1.0) if cat else 1.0
         if d.promoted and hits:
-            score = round(w["count"] * math.log2(1 + count) + w["section_spread"] * (len(affected) / max(1, eligible_sections))
-                          + w["burst"] * _burst(hits, corpus) + w["specificity"] * d.specificity, 6)
+            score = round(weight * (w["count"] * math.log2(1 + count) + w["section_spread"] * (len(affected) / max(1, eligible_sections))
+                                    + w["burst"] * _burst(hits, corpus) + w["specificity"] * d.specificity), 6)
         records.append({
             "schema_version": SCHEMA_VERSION, "run_id": run_id, "evidence_id": f"E-{n:06d}",
             "document_sha256": doc.sha256,
@@ -101,6 +142,9 @@ def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[Ana
             "sampling": None if len(locs) == count else f"{len(locs)} of {count} evenly spaced by source order; full list in local store",
             "promoted": bool(d.promoted and hits), "rank_score": score, "rank": None, "selected": False,
             "specificity": d.specificity, "notes": d.notes, "extra": d.extra,
+            "rank_adjustment": {"category": cat, "weight": weight} if cat else None,
+            "section_density": _densities(hits, sec_of, corpus),
+            "local_clusters": _local_clusters(hits, sent_pos, corpus, cl) if hits else None,
             "_hits": [{"paragraph_id": h.paragraph_id, "sentence_id": h.sentence_id, "start": h.start, "end": h.end,
                        **({"group": h.group} if h.group is not None else {})} for h in hits],
         })
@@ -109,6 +153,8 @@ def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[Ana
     per_rule: dict[str, int] = {}
     for i, r in enumerate(promoted, 1):
         r["rank"] = i
+        if r.get("rank_adjustment") and r["rank_adjustment"]["weight"] < 1 and not rk.get("select_downweighted", False):
+            continue  # down-weighted categories stay promoted and listed, but do not take review slots
         per_rule[r["rule_id"]] = per_rule.get(r["rule_id"], 0) + 1
         r["selected"] = per_rule[r["rule_id"]] <= rk["top_n_per_rule"]
     return records

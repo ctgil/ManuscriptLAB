@@ -1,0 +1,8 @@
+{
+  "version": "0.1.0",
+  "description": "Word lists used ONLY to lower editorial ranking of ordinary phrases (measurements are never deleted). Edit freely; the run manifest fingerprints this file.",
+  "speech_verbs": ["say", "ask", "tell", "reply", "answer", "whisper", "call", "shout", "mutter", "murmur", "add", "repeat", "yell", "snap", "laugh"],
+  "light_verbs": ["be", "have", "do", "get", "go", "come", "take", "make", "put", "turn", "look", "see", "sit", "stand", "walk", "know", "think", "keep", "let", "give", "hold", "move", "start", "stop", "try", "want", "need", "seem", "feel", "find", "leave", "set", "pull", "push", "run", "lean", "step", "reach", "nod", "shrug", "glance", "watch", "wait", "pick", "say", "tell", "ask"],
+  "relational_nouns": ["edge", "end", "rest", "corner", "side", "top", "back", "front", "middle", "bottom", "half", "part", "kind", "sort", "way", "lot", "bit", "piece", "time", "moment", "minute", "second", "while", "thing", "one", "place", "point", "line", "face", "head", "hand", "hands", "eye", "eyes", "door", "room", "floor", "wall", "table", "seat", "chair", "window", "road", "day", "night", "morning", "week", "year"],
+  "light_adverbs": ["just", "still", "even", "back", "again", "away", "down", "up", "out", "over", "off", "around", "there", "here", "then", "now", "already", "only", "really", "very"]
+}

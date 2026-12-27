@@ -433,3 +433,27 @@ def test_cli_review_simulated_and_doctor_simulated(tmp_path):
 def test_cli_refuses_unlisted_model(tmp_path):
     assert main(["review", str(SYN), "--model", "glm-5.3-flash:cloud", "--out", str(tmp_path / "r")]) == 1
     assert not (tmp_path / "r").exists()
+
+
+def test_numbers_from_density_note_and_thousands_separator_are_supported(plan, dx):
+    """Iteration 1: the live revised run rejected '1,000' (density unit) and '6' (occurrences shown) as unsupported."""
+    p = plan["packets"][0]
+    f = good(p)
+    shown = sum(1 for a in p["model_view"]["anchor_menu"] if a["kind"] == "occurrence")
+    f["assessment"] = f"Density per 1,000 words is high; {shown} occurrences are shown here."
+    assert val(p, env(p, [f]), dx).rejected == []
+    f["assessment"] = "This appears 4,321 times."
+    assert val(p, env(p, [f]), dx).rejected[0]["reason"] == "unsupported numeric claim: 4321"
+
+
+def test_chapter_numbers_from_supplied_headings_are_supported(plan, dx):
+    p = plan["packets"][0]
+    heads = [x["section"] for x in p["model_view"]["excerpts"]]
+    import re
+    num = next(re.search(r"\d+", h).group() for h in heads if re.search(r"\d+", h)) if any(re.search(r"\d+", h) for h in heads) else None
+    f = good(p)
+    if num:
+        f["assessment"] = f"The cluster in chapter {num} is dense."
+        assert val(p, env(p, [f]), dx).rejected == []
+    f["assessment"] = "The cluster in chapter 97 is dense."
+    assert val(p, env(p, [f]), dx).rejected[0]["reason"] == "unsupported numeric claim: 97"

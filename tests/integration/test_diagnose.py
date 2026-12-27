@@ -120,3 +120,19 @@ def test_fixture_expectations_planted_patterns():
     # the multi-paragraph quotation is detected as continuing dialogue, not narration
     p5 = dx.doc.block_index()["S0005-P0005"]
     assert p5.quote_spans == [[0, len(p5.text), "dialogue-continues"]]
+
+
+def test_report_has_prose_profile_and_sentence_context(tmp_path):
+    """Quality iteration 1 (items 6, 7, 10): profile, densities and full-sentence context in review.md."""
+    from manuscriptlab.cli import main
+    out = tmp_path / "rp"
+    assert main(["diagnose", str(SYN), "--out", str(out)]) == 0
+    md = (out / "review.md").read_text()
+    assert "### Prose profile" in md and "Sentence length (words): mean" in md and "Distribution: 1-5:" in md
+    assert "Dialogue vs narration:" in md and "Lexical diversity (MATTR" in md
+    assert "| Section | Words | Mean sentence length | Dialogue share | MATTR |" in md
+    assert "Density per 1,000 words:" in md
+    assert "_(extracted text; occurrence in bold)_" in md
+    m = json.loads((out / "metrics.json").read_text())
+    st = m["analyzers"]["style"]["metrics"]
+    assert sum(h["count"] for h in st["sentence_length_histogram"]) == st["sentences"]

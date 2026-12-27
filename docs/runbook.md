@@ -33,6 +33,12 @@ uv run pytest -m live                 # smoke + injection probe via pytest (synt
 
 A larger run (`--max-packets 100`) remains bounded and is still a sample, not whole-book review.
 
+### Comparing against a baseline and labelling usefulness
+1. Keep the earlier run directories; every new run goes to a new `--out`.
+2. `uv run manuscriptlab compare --base <old diag> --new <new diag> --base-review <old review> --new-review <new review> --out runs/compare-N.json`.
+3. To add human usefulness, copy the labels template (finding IDs with `useful` / `false_positive` set to null), fill it in, set `"assessor_kind": "human"`, and pass it as `--new-labels`. Null entries count as not judged.
+4. Story-specific names the tagger misses go in a private config override under `lexical.character_names` / `lexical.story_terms`; the measurement stays, and only the ranking drops.
+
 ## 3. Outputs and retention
 Each run creates a **new** directory (existing paths are refused). Contents:
 

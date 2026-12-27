@@ -38,6 +38,14 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 
 **Outputs** (new directory per run; existing paths refused): `manifest.json`, `source_map.jsonl`, `evidence.jsonl`, `metrics.json`, `findings.json`, `review.md`, `dispositions.json`, `manuscriptlab.sqlite`. Most contain manuscript text — see the retention table in `docs/runbook.md`. `runs/` is git-ignored.
 
+## Comparing runs
+```sh
+uv run manuscriptlab compare --base runs/for-diag-002 --new runs/for-diag-004 \
+  --base-review runs/for-review-base-001 --new-review runs/for-review-rev-002 \
+  [--base-labels L1.json --new-labels L2.json] --out runs/compare.json
+```
+Prints numbers only (candidate counts, coverage retained, prompt size, latency, delivered/rejected, label rates). No manuscript text.
+
 ## Privacy and safety
 - Local files you name, plus a literal-IP local Ollama endpoint. Ambient `OLLAMA_HOST`/proxy variables are ignored; redirects refused; hostnames refused.
 - Models must be installed locally with a verifiable digest and must not be cloud/remote aliases (e.g. `glm-5.3-flash:cloud` is refused). No automatic pulls. The digest is re-checked before every packet.
@@ -48,9 +56,10 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 | Level | Status |
 |---|---|
 | Implemented | M0, M1, M2 scope as described in SPEC.md §10 (see `PROJECT_LOG.md`) |
-| Tested offline | 129 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
-| Live verified | Synthetic only. Smoke: gpt-oss:20b (`f38aa0c5…`) and qwen3:30b (`ad815644…`) each 4/4 packets, 2 delivered, 0 rejected. Injection probe: both PASS under the current scorer (criteria partly revised after seeing results; see DECISIONS D35–D36). Not run on any real manuscript. |
-| Owner-approved | **No.** Editorial usefulness (M3) has not been evaluated. |
+| Implemented (iteration 1) | Pattern families, rank categories, SYN01/02/03 sub-families, local echo, per-chapter densities, complete-sentence packets with representative examples (prompt-0.2.0), prose profile, `compare` (see `PROJECT_LOG.md`, D38–D46) |
+| Tested offline | 187 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
+| Live verified | Synthetic only. Smoke: gpt-oss:20b (`f38aa0c5…`) and qwen3:30b (`ad815644…`) each 4/4 packets, 2 delivered, 0 rejected. Injection probe: both PASS under the current scorer (criteria partly revised after seeing results; see DECISIONS D35–D36). Owner's manuscript: diagnose and two 10-packet gpt-oss reviews (baseline and iteration 1), run locally; results in `PROJECT_LOG.md`. |
+| Owner-approved | **No.** Iteration-1 usefulness labels are Claude-provisional (2/8 vs 0/3 useful); owner assessment and M3 still pending. |
 
 ## Known limitations
 - English fiction EPUB 2/3 with XHTML spine only; no PDF/DOCX; images ignored; `quote_style` single not implemented.
@@ -61,7 +70,9 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 - Models sometimes mis-copy an anchor offset. If the quote is verbatim, offered in the packet, and unique in its paragraph, the position is corrected and marked in the report (DECISIONS D37); otherwise the finding is rejected.
 - Identical seed and prompt do not guarantee identical model output across runs.
 - Benchmark: 31,463 synthetic words in 2.07 s wall time with ≈ 526 MB peak RSS on this Mac Studio (single observation; the synthetic text is unnaturally repetitive).
-- Ranking weights and thresholds are heuristics, not calibrated.
+- Ranking weights, category weights and thresholds are heuristics, not calibrated. Rank categories use editable word lists (`rules/lexical_categories.json`); unknown names (e.g. pets) need `lexical.character_names` in a private config.
+- Adverb series ("slowly, carefully, and quietly") are not parsed as triples. SYN05 still flags cognition verbs ("knew how to") that are not perception filters.
+- gpt-oss:20b still writes non-findings (e.g. "retain the similes") and synonym-swap advice; most delivered findings in iteration 1 were provisionally judged not useful.
 
 ## Next priorities (not built; need owner decision)
 1. M3: owner-labelled suite (30–50 items), arm-A runner (model with plain context, no analyzer signals), A vs B vs C comparison with owner adjudication.

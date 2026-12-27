@@ -65,3 +65,95 @@ def test_stopword_only_phrases_not_promoted(make_corpus):
     res = lexical.analyze(corpus, cfg)
     assert not [e for e in res.evidence if e.pattern_id == "LEX01-NGRAM"]
     assert res.metrics["recurring_ngrams_ge_threshold"]["4"] >= 1  # counts retained in data
+
+
+# ---------------------------------------------------------------- quality iteration 1 (items 1, 2, 5)
+def _lex(make_corpus, paras, **over):
+    from manuscriptlab.analyzers import lexical
+    from manuscriptlab.config import load_config
+    cfg = load_config()
+    for k, v in over.items():
+        cfg["lexical"][k] = v
+    doc, corpus, cfg = make_corpus([paras], cfg)
+    return doc, lexical.analyze(corpus, cfg)
+
+
+FAMILY_PARAS = [  # "at the edge of the" (3) and "the edge of the" (4) overlap but neither nests the other entirely
+    "She stood at the edge of the field.", "He sat at the edge of the river.",
+    "They ran to the edge of the field.", "Rain fell at the edge of the yard.",
+]
+
+
+def test_overlapping_ngrams_become_one_family_with_member_counts_preserved(make_corpus):
+    doc, res = _lex(make_corpus, FAMILY_PARAS)
+    fams = [e for e in res.evidence if e.pattern_id == "LEX01-FAMILY"]
+    assert len(fams) == 1
+    fam = fams[0]
+    assert fam.promoted and len(fam.hits) == 4                      # one merged span per passage
+    blocks = doc.block_index()
+    assert all("edge of the" in blocks[h.paragraph_id].text[h.start:h.end] for h in fam.hits)
+    members = {m["label"]: m["count"] for m in fam.extra["members"]}
+    assert members == {"the edge of the": 4, "at the edge of the": 3}
+    assert fam.extra["member_occurrences_total"] == sum(members.values())
+    # members stay as measurement records (not promoted), referencing the family
+    mem = [e for e in res.evidence if e.pattern_id == "LEX01-NGRAM" and e.extra.get("family") == fam.label]
+    assert {e.label for e in mem} == set(members) and not any(e.promoted for e in mem)
+    assert res.metrics["ngram_families"]["families"] == 1
+
+
+def test_non_overlapping_phrases_are_not_merged(make_corpus):
+    doc, res = _lex(make_corpus, ["The smell of wet iron rose.", "The smell of wet iron hung.", "The smell of wet iron stayed.",
+                                  "A red kite circled low.", "A red kite circled high.", "A red kite circled east."])
+    assert not [e for e in res.evidence if e.pattern_id == "LEX01-FAMILY"]
+
+
+@pytest.mark.parametrize("paras,label,category", [
+    (["“Go,” Mara said quietly.", "“Stay,” Mara said again.", "“Now,” Mara said."], "mara said", "dialogue_tag"),
+    (["She looked at the clock.", "He looked at the gate.", "They looked at the dog."], "looked at the", "grammatical_common"),
+    (["They drove the gravel lane home.", "The gravel lane was empty.", "Snow drifted on the gravel lane."], "the gravel lane", "story_term"),
+    (["Mara kept walking.", "Mara kept quiet.", "Mara kept the lamp lit."], "mara kept", "character_name"),
+    (["The smell of wet iron rose.", "The smell of wet iron hung.", "The smell of wet iron stayed."], "the smell of wet iron", None),
+])
+def test_phrase_ranking_categories(make_corpus, paras, label, category):
+    doc, res = _lex(make_corpus, paras)
+    e = next(e for e in res.evidence if e.pattern_id in {"LEX01-NGRAM", "LEX01-FAMILY"} and e.promoted
+             and e.label.casefold() == label)
+    assert e.extra.get("rank_category") == category
+    assert len(e.hits) == 3          # measurement unchanged regardless of category
+
+
+def test_configured_story_terms_are_story_terms(make_corpus):
+    doc, res = _lex(make_corpus, ["She checked the sluice twice.", "He opened the sluice twice.", "The sluice twice jammed."],
+                    story_terms=["sluice"])
+    e = next(e for e in res.evidence if e.promoted and e.label.casefold() == "the sluice twice")
+    assert e.extra["rank_category"] == "story_term"
+
+
+def test_display_label_reattaches_contractions():
+    from manuscriptlab.analyzers.lexical import display_label
+    assert display_label(("did", "n't", "look")) == "didn't look"
+    assert display_label(("i", "'ve", "got")) == "i've got"
+
+
+def test_local_echo_clusters_within_sentence_window(make_corpus):
+    paras = ["The lantern swung. She raised the lantern higher. The lantern guttered.",   # 3 within 3 sentences
+             "Rain came. The road flooded. Trees bent. Wind rose. Night fell. Dogs barked. The lantern was dark."]
+    doc, res = _lex(make_corpus, paras)
+    e = next(e for e in res.evidence if e.pattern_id == "LEX01-LOCAL-ECHO")
+    assert [c["lemma"] for c in e.extra["clusters"]] == ["lantern"]
+    assert e.extra["clusters"][0]["count"] == 3 and len(e.hits) == 3 and {h.group for h in e.hits} == {1}
+
+
+def test_local_echo_window_is_configurable(make_corpus):
+    paras = ["The lantern swung. Rain came. The road flooded. The lantern dimmed. Trees bent. Wind rose. The lantern died."]
+    doc, res = _lex(make_corpus, paras, local_echo={"sentence_window": 3, "min_count": 3})
+    assert not [e for e in res.evidence if e.pattern_id == "LEX01-LOCAL-ECHO"]
+    doc, res = _lex(make_corpus, paras, local_echo={"sentence_window": 7, "min_count": 3})
+    assert [e for e in res.evidence if e.pattern_id == "LEX01-LOCAL-ECHO"]
+
+
+def test_clusters_helper():
+    from manuscriptlab.analyzers.lexical import clusters
+    assert clusters([0, 1, 2, 10, 11, 30], 3, 3) == [(0, 2)]
+    assert clusters([0, 1, 2, 3, 4], 3, 3) == [(0, 4)]           # overlapping windows merge
+    assert clusters([0, 5, 10], 3, 2) == []
