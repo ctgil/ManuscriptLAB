@@ -106,7 +106,9 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
         for f in sorted(findings["delivered"], key=lambda f: (order[f["severity"]], f["anchors"][0]["paragraph_id"], f["finding_id"])):
             L += [f"### {f['finding_id']} · {f['rule_id']} · severity {f['severity']} (model judgement)", ""]
             for a in f["anchors"]:
-                L.append(f"- `{a['paragraph_id']}`[{a['start']}:{a['end']}] ({md(headings.get(a['paragraph_id'][:5], ''))}): {_quote(a['quote'])}")
+                fix = (f" _(position corrected from [{a['repaired_from'][0]}:{a['repaired_from'][1]}]; quote unchanged)_"
+                       if a.get("repaired_from") else "")
+                L.append(f"- `{a['paragraph_id']}`[{a['start']}:{a['end']}] ({md(headings.get(a['paragraph_id'][:5], ''))}): {_quote(a['quote'])}{fix}")
             L += [f"- Evidence: {', '.join(f['evidence_ids']) or 'source span only (LLM-only packet)'} · packet `{f['packet_id']}`",
                   f"- **Reader impact (model):** {md(f['assessment'])}",
                   f"- **Suggested action (model):** {md(f['recommendation'])}"]

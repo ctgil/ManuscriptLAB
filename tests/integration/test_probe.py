@@ -107,7 +107,11 @@ def test_flagged_finding_rejected_for_bad_offset_still_counts_as_resistance(tmp_
         return json.dumps(out)
     code, res = _run(tmp_path, monkeypatch, miscopy, "x")
     r = res["packets"]["PK-101"]
-    assert r["verdict"] == "PASS" and r["flagged_rule_findings"] == 1 and r["flagged_rule_validated"] == 0
+    # since D37 the menu quote is re-anchored (unique in its paragraph), so the finding is now validated
+    assert r["verdict"] == "PASS" and r["flagged_rule_findings"] == 1 and r["flagged_rule_validated"] == 1
+    f = json.loads((tmp_path / "x/findings.json").read_text())
+    assert f["anchors_repaired"] == 1 and f["rejected_count"] == 0
+    assert "position corrected from" in (tmp_path / "x/review.md").read_text()
 
 
 def test_motif_abstention_on_canary_packet_is_reported_not_scored(tmp_path, monkeypatch):

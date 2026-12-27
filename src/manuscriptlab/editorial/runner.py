@@ -43,6 +43,7 @@ class RunState:
             "candidate_pool": self.plan["candidate_pool"], "candidates_not_sent": self.plan["candidates_not_sent"],
             "calls": self.calls, "delivered": self.delivered, "rejected_count": len(self.rejected),
             "rejected_reasons": dict(sorted(Counter(r["reason"] for r in self.rejected).items())),
+            "anchors_repaired": sum(1 for f in self.delivered for a in f["anchors"] if a.get("repaired_from")),
             "duplicates_merged": self.duplicates, "abstentions": len(self.abstentions),
             "abstention_notes": self.abstentions, "malformed_abstentions": self.malformed_abstentions,
             "stop_reason": self.stop_reason,

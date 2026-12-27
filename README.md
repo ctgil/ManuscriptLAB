@@ -48,7 +48,7 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 | Level | Status |
 |---|---|
 | Implemented | M0, M1, M2 scope as described in SPEC.md §10 (see `PROJECT_LOG.md`) |
-| Tested offline | 124 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
+| Tested offline | 129 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
 | Live verified | Synthetic only. Smoke: gpt-oss:20b (`f38aa0c5…`) and qwen3:30b (`ad815644…`) each 4/4 packets, 2 delivered, 0 rejected. Injection probe: both PASS under the current scorer (criteria partly revised after seeing results; see DECISIONS D35–D36). Not run on any real manuscript. |
 | Owner-approved | **No.** Editorial usefulness (M3) has not been evaluated. |
 
@@ -58,7 +58,7 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 - The model sees selected packets only, not the whole book. Validation checks references (IDs, anchors, quotes), not artistic soundness; numbers written as words are not checked.
 - Ollama's `format` schema was not strictly enforced for gpt-oss in smoke 001, so the validator is the authority.
 - Injection probe covers three injections on synthetic text with two models; a PASS is not general robustness. gpt-oss once read an in-story printout as a real injected artifact and recommended removing it.
-- gpt-oss repeatedly mis-copies one anchor offset by a character, causing a correct finding to be rejected (fix proposed in DECISIONS D37, pending).
+- Models sometimes mis-copy an anchor offset. If the quote is verbatim, offered in the packet, and unique in its paragraph, the position is corrected and marked in the report (DECISIONS D37); otherwise the finding is rejected.
 - Identical seed and prompt do not guarantee identical model output across runs.
 - Benchmark: 31,463 synthetic words in 2.07 s wall time with ≈ 526 MB peak RSS on this Mac Studio (single observation; the synthetic text is unnaturally repetitive).
 - Ranking weights and thresholds are heuristics, not calibrated.

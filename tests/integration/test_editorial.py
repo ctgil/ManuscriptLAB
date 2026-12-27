@@ -74,7 +74,9 @@ def test_legitimate_finding_accepted_with_deterministic_id(plan, dx):
 
 @pytest.mark.parametrize("mutate,reason", [
     (lambda f: f["anchors"][0].update(quote="She danced on the moon"), "quote not found in source paragraph"),
-    (lambda f: f["anchors"][0].update(start=f["anchors"][0]["start"] + 1, end=f["anchors"][0]["end"] + 1), "quote does not match source at offsets"),
+    # a real substring that was NOT offered in the anchor menu, at wrong offsets: never corrected (D37)
+    (lambda f: f["anchors"][0].update(quote=f["anchors"][0]["quote"][:-1], start=f["anchors"][0]["start"] + 1,
+                                      end=f["anchors"][0]["end"]), "quote does not match source at offsets"),
     (lambda f: f.update(evidence_ids=["E-999999"]), "unknown evidence ID"),
     (lambda f: f["anchors"][0].update(paragraph_id="S0007-P0005"), "anchor outside supplied spans"),
     (lambda f: f.update(severity="critical"), "unknown severity"),
@@ -90,6 +92,45 @@ def test_invalid_findings_rejected_individually(plan, dx, mutate, reason):
     r = val(p, env(p, [good(p), bad]), dx)
     assert len(r.accepted) == 1
     assert [x["reason"] for x in r.rejected] == [reason]
+
+
+@pytest.mark.parametrize("shift", [(1, 1), (0, -1), (0, 10_000)])
+def test_menu_quote_with_wrong_offsets_is_corrected_not_rejected(plan, dx, shift):
+    """D37: verbatim menu quote, unique in its paragraph -> offsets corrected, quote unchanged, correction recorded."""
+    p = plan["packets"][0]
+    ref = val(p, env(p, [good(p)]), dx).accepted[0]
+    bad = good(p)
+    a = bad["anchors"][0]
+    orig = [a["start"] + shift[0], a["end"] + shift[1]]
+    a["start"], a["end"] = orig
+    r = val(p, env(p, [bad]), dx)
+    assert r.rejected == [] and len(r.accepted) == 1
+    got = r.accepted[0]["anchors"][0]
+    assert got["repaired_from"] == orig and got["quote"] == ref["anchors"][0]["quote"]
+    assert (got["start"], got["end"]) == (ref["anchors"][0]["start"], ref["anchors"][0]["end"])
+    assert r.accepted[0]["finding_id"] == ref["finding_id"]  # same span -> same finding identity
+    assert "repaired_from" not in ref["anchors"][0]
+
+
+def test_menu_quote_occurring_twice_in_paragraph_is_not_corrected(plan, dx):
+    import copy
+    p = copy.deepcopy(plan["packets"][0])
+    occ = next(a for a in p["model_view"]["anchor_menu"] if a["kind"] == "occurrence")
+    text = dx.doc.block_index()[occ["paragraph_id"]].text
+    word = next(w for w in ("the", "she", "and", "a") if text.count(w) >= 2)
+    p["model_view"]["anchor_menu"].append({"paragraph_id": occ["paragraph_id"], "start": text.find(word),
+                                           "end": text.find(word) + len(word), "quote": word, "kind": "occurrence"})
+    bad = good(p)
+    bad["anchors"] = [{"paragraph_id": occ["paragraph_id"], "start": len(text) - 1, "end": len(text), "quote": word}]
+    r = val(p, env(p, [bad]), dx)
+    assert r.accepted == [] and r.rejected[0]["reason"] == "quote does not match source at offsets"
+
+
+def test_invented_quote_is_never_corrected(plan, dx):
+    p = plan["packets"][0]
+    bad = good(p)
+    bad["anchors"][0].update(quote="She danced on the moon", start=10_000, end=10_022)
+    assert val(p, env(p, [bad]), dx).rejected[0]["reason"] == "anchor offsets out of range"
 
 
 def test_control_packet_cannot_cite_evidence(plan, dx):

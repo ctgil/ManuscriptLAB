@@ -106,6 +106,10 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
     if not f["anchors"]:
         return "no anchors"
     supplied = set(packet["supplied_paragraphs"])
+    menu: dict[str, set[str]] = {}
+    for m in packet.get("model_view", {}).get("anchor_menu", []):
+        menu.setdefault(m["paragraph_id"], set()).add(m["quote"])
+    fixed = []
     for a in f["anchors"]:
         if not isinstance(a, dict) or not isinstance(a.get("paragraph_id"), str) or not isinstance(a.get("quote"), str):
             return "malformed anchor"
@@ -116,10 +120,22 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
         b = doc_blocks.get(a["paragraph_id"])
         if b is None:
             return "unknown paragraph"
-        if not (0 <= a["start"] < a["end"] <= len(b.text)):
-            return "anchor offsets out of range"
-        if b.text[a["start"]:a["end"]] != a["quote"]:
-            return "quote does not match source at offsets" if a["quote"] in b.text else "quote not found in source paragraph"
+        in_range = 0 <= a["start"] < a["end"] <= len(b.text)
+        if not in_range or b.text[a["start"]:a["end"]] != a["quote"]:
+            # D37 offset correction: never alters the quote. Allowed only when the quote is verbatim, was offered
+            # in this packet's anchor menu for this paragraph, and occurs exactly once in the paragraph.
+            q = a["quote"]
+            i = b.text.find(q) if q else -1
+            if i >= 0 and q in menu.get(a["paragraph_id"], ()) and b.text.find(q, i + 1) == -1:
+                a = dict(a, start=i, end=i + len(q), repaired_from=[a["start"], a["end"]])
+            elif not in_range:
+                return "anchor offsets out of range"
+            elif q in b.text:
+                return "quote does not match source at offsets"
+            else:
+                return "quote not found in source paragraph"
+        fixed.append(a)
+    f["anchors"] = fixed
     allowed = _allowed_numbers(packet)
     quoted = "".join(a["quote"] for a in f["anchors"])
     for n in _numbers(f["assessment"]) | _numbers(f["recommendation"]):
@@ -129,7 +145,8 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
 
 
 def normalize_finding(f: dict, packet: dict, run_id: str) -> dict:
-    anchors = [{"paragraph_id": a["paragraph_id"], "start": a["start"], "end": a["end"], "quote": a["quote"]} for a in f["anchors"]]
+    anchors = [{"paragraph_id": a["paragraph_id"], "start": a["start"], "end": a["end"], "quote": a["quote"],
+                **({"repaired_from": a["repaired_from"]} if "repaired_from" in a else {})} for a in f["anchors"]]
     anchors.sort(key=lambda a: (a["paragraph_id"], a["start"], a["end"]))
     norm_rec = " ".join(f["recommendation"].lower().split())
     key = canonical_json([run_id, f["rule_id"], [[a["paragraph_id"], a["start"], a["end"]] for a in anchors],
