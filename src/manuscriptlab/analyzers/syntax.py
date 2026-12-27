@@ -48,6 +48,8 @@ def _content(s: ParsedSentence) -> list[Tok]:
 
 
 def _trim(p: ParsedParagraph, lo: int, hi: int) -> tuple[int, int]:
+    if lo > hi:
+        raise ValueError(f"inverted token span {lo}>{hi} in {p.paragraph_id}")  # detector bug: fail loudly, never emit
     toks = p.tokens
     while hi > lo and (toks[hi].is_punct or toks[hi].is_space):
         hi -= 1
@@ -172,8 +174,9 @@ def analyze(corpus: Corpus, cfg: dict) -> AnalyzerResult:
                 if t.pos == "VERB" and t.lemma in filters and (kid_deps & {"ccomp", "xcomp"}) and any(
                         k.dep == "nsubj" and k.pos in {"PRON", "PROPN"} for k in kids):
                     comp = max((c for c in ch.get(t.i, []) if p.tokens[c].dep in {"ccomp", "xcomp"}))
-                    hi = _subtree(ch, comp)[1]
-                    a, b = _trim(p, t.i, hi)
+                    c_lo, c_hi = _subtree(ch, comp)
+                    # the complement may precede the verb ("The door was locked, she realized."): span both
+                    a, b = _trim(p, min(t.i, c_lo), max(t.i, c_hi))
                     hits["SYN05-FILTER"].append(corpus.hit(p, s, a, b))
     # SYN04: bursts of identical narration sentence openers within a sliding window per section
     w, need = sc["opening_burst_window"], sc["opening_burst_min"]

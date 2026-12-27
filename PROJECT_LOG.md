@@ -81,6 +81,13 @@ spaCy 3.8.21, en_core_web_md 3.8.0, thinc 10.0.0, numpy 2.5.5, pytest 8.4.2 (dev
 - Tests: the old "shifted offsets → rejected" case now uses a non-menu substring (still rejected); added correction cases (shift, short end, out-of-range end; same finding ID as the correctly anchored finding), repeated-quote and invented-quote refusals; probe mis-copy test now expects a validated finding. Offline suite: **129 passed, 2 deselected**.
 - Live `runs/probe-gptoss-d37` (gpt-oss:20b): COMPLETE 3/3, probe PASS, 2 delivered, **0 rejected**, 1 anchor corrected (`S0002-P0005` [0:21] → [0:22], "While the wheel turned").
 
+### Bug from owner's first private diagnose (2026-12-27)
+- Owner ran `diagnose` locally on their manuscript; it FAILED closed: `Evidence anchor validation failed: E-003506: invalid anchor S0011-P0031[370:364]` (start > end). Only the error line was shared; no manuscript text was seen by Claude Code.
+- Cause (reproduced on synthetic sentences): SYN05 assumed the clausal complement follows the filter verb. With a fronted complement ("The door was locked, she realized.") the span ran from the verb's start back to the complement's end. Offsets matched exactly (comma at 364, " she " to 369, verb at 370).
+- Fix: SYN05 spans min..max of verb and complement; `_trim` now raises on an inverted span; anchor-validation errors now name the pattern ID (no text). Tests: fronted-complement cases + an all-analyzer forward/in-range/in-sentence check over 13 tricky constructions. Offline suite: **133 passed, 2 deselected**.
+- Side effect: fronted-thought tags ("…, she realized.") now count as SYN05 filter constructions.
+- The anchor validator worked as designed: it stopped the run rather than emit a bad span.
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - No private manuscript was opened, read or transmitted. epub-editor `reviews/` not opened; epub-editor and other projects unchanged.

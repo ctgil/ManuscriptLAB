@@ -121,7 +121,7 @@ def validate_evidence_anchors(records: list[dict], doc: Document) -> list[str]:
         for loc in r["locations"]:
             b = blocks.get(loc["paragraph_id"])
             if b is None or not (0 <= loc["start"] < loc["end"] <= len(b.text)) or b.text[loc["start"]:loc["end"]] != loc["quote"]:
-                errors.append(f"{r['evidence_id']}: invalid anchor {loc['paragraph_id']}[{loc['start']}:{loc['end']}]")
+                errors.append(f"{r['evidence_id']} ({r['pattern_id']}): invalid anchor {loc['paragraph_id']}[{loc['start']}:{loc['end']}]")
             if loc.get("sentence_id"):
                 s = next((s for s in b.sentences if s.sentence_id == loc["sentence_id"]), None) if b else None
                 if s is None or not (s.start <= loc["start"] and loc["start"] < s.end):
@@ -129,7 +129,7 @@ def validate_evidence_anchors(records: list[dict], doc: Document) -> list[str]:
         for h in r["_hits"]:
             b = blocks.get(h["paragraph_id"])
             if b is None or not (0 <= h["start"] < h["end"] <= len(b.text)):
-                errors.append(f"{r['evidence_id']}: invalid stored hit {h}")
+                errors.append(f"{r['evidence_id']} ({r['pattern_id']}): invalid stored hit {h}")
     return errors
 
 

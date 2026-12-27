@@ -89,3 +89,41 @@ def test_fingerprints_and_prefixes_recorded(make_corpus):
     fps = {x["fingerprint"] for x in m["dependency_fingerprint_top"]}
     assert "VERB(advcl,nsubj,ROOT)" in fps
     assert m["pos_prefix_top"]["3"]
+
+
+@pytest.mark.parametrize("sentence,expected", [
+    # complement BEFORE the filter verb (first real-manuscript diagnose failed with an inverted span here)
+    ("The door was locked, she realized.", ["The door was locked, she realized"]),
+    ("It was over, he knew.", ["It was over, he knew"]),
+    ("The house was empty, Mara noticed.", ["The house was empty, Mara noticed"]),
+])
+def test_syn05_fronted_complement_spans_forward(make_corpus, sentence, expected):
+    assert matches(make_corpus, sentence, "SYN05-FILTER") == expected
+
+
+TRICKY = [
+    "The door was locked, she realized.", "Something was wrong, she thought, and the dog barked.",
+    "He would not come back, she decided, not tonight and not tomorrow.", "Tired, cold, and hungry, she sat.",
+    "She knew, and he knew, and the dog knew.", "Not the gate but the wall, she thought.",
+    "“Was it over?” she wondered.", "Over, she thought. Over and done.", "When, she wondered, had it begun?",
+    "Turning, she saw it, and knowing it, she ran.", "It was not cold, but wet, and grey, and long.",
+    "What she felt, she could not say.", "Whether he came or not, she decided, did not matter.",
+]
+
+
+def test_all_analyzer_hits_are_forward_and_in_range(make_corpus):
+    """Every hit from every analyzer: 0 <= start < end <= len(paragraph), inside its sentence."""
+    from manuscriptlab.analyzers import lexical, style
+    doc, corpus, cfg = make_corpus([TRICKY, [" ".join(TRICKY)]])
+    blocks = doc.block_index()
+    n = 0
+    for mod in (syntax, lexical, style):
+        for e in mod.analyze(corpus, cfg).evidence:
+            for h in e.hits:
+                b = blocks[h.paragraph_id]
+                assert 0 <= h.start < h.end <= len(b.text), (e.pattern_id, h)
+                if h.sentence_id:
+                    s = next(x for x in b.sentences if x.sentence_id == h.sentence_id)
+                    assert s.start <= h.start and h.end <= s.end, (e.pattern_id, h)
+                n += 1
+    assert n > 0
