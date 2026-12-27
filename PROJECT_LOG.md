@@ -116,6 +116,8 @@ Re-validating the stored raw responses with the final validator (no new inferenc
 
 **Provisional reading of the 17 selected candidates:** 4 worth an author's review (local echo clusters, the ×17 action phrase, monotony runs, trailing VBG), 3 uncertain, 10 not (baseline: 2/19). Of the next 25 by rank, 8 worth a look (baseline 1/25). Still noisy: setting/object phrases outside the noun-only story_term rule (preposition + article phrases, verb + prop phrases), and an animal's name not tagged as PROPN (add such names to `lexical.character_names` in a private override). SYN05 and ED01 packets remain false positives, which is a model/rubric problem not a detector one.
 
+**Owner assessment (2026-12-27, `runs/labels-rev-002.owner.json`, `runs/compare-iter1-owner.json`):** revised findings **6/8 useful**, 1/8 false positive, 1/8 real issue with weak advice. By rule: useful SYN02 trailing participles, SYN03 lists, SYN05 filter verbs, STY02 em dashes, SYN01 temporal openers, LEX01 family; weak advice ED01 similes; false positive LEX01 local echo. Claude's provisional labels (2/8) disagreed on 4 findings (SYN03, SYN05, STY02, SYN01), all judged useful by the owner, so the provisional labels were too strict. The baseline's 3 findings have provisional labels only, so baseline vs revised usefulness is not a like-for-like human comparison. Local echo was the one owner-confirmed false positive.
+
 **Not changed:** no manuscript modified, no cloud inference, no Hermes, no deferred modules. Labels: `runs/labels-*.provisional.json` (Claude-provisional, D46); `runs/labels-rev-002.owner-template.json` for the owner.
 
 ### Not done / pending
