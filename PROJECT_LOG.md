@@ -120,6 +120,18 @@ Re-validating the stored raw responses with the final validator (no new inferenc
 
 **Not changed:** no manuscript modified, no cloud inference, no Hermes, no deferred modules. Labels: `runs/labels-*.provisional.json` (Claude-provisional, D46); `runs/labels-rev-002.owner-template.json` for the owner.
 
+### Editorial LLM test (2026-12-27): five fixed evidence groups, two models
+Owner asked to pause detector work and test what the local models can distinguish. New option `review --patterns` sends exactly the named promoted groups, in order, without a control packet (test added; offline suite **188 passed**). Groups: SYN02-VBG-TRAILING, LEX01-LOCAL-ECHO, STY01-MONOTONY, SYN01-ANTICIPATORY, LEXP-EM-DASH from `runs/for-diag-004`. The packets' model view was byte-identical for both runs (hash checked).
+
+| | gpt-oss:20b (`runs/llm-test-gpt-oss-20b-001`) | qwen3:30b (`runs/llm-test-qwen3-30b-001`) |
+|---|---|---|
+| Status / wall time | COMPLETE 5/5, 36 s | COMPLETE 5/5, 39 s |
+| Delivered / rejected | 5 / 0 | 4 / 2 (invented sentence word counts) |
+| Abstained on a whole group | none | STY01 (possibly intentional rhythm) |
+| Anchors | whole sentences | mostly fragments / bare dashes |
+
+Provisional scorecard (`runs/llm-test-scorecard.provisional.json`, Y/P/N on: problem real, understands context, actionable, preserves voice, leaves good writing alone): both models recognise the participle habit; neither reliably leaves good writing alone (both recommend changes on the owner-confirmed false-positive repetition cluster and on dialogue interruptions); each produced one example revision that changes meaning; gpt-oss noticed an exact phrase repeated across two late chapters but treated it as a tic rather than a possible callback. No recommendation scored Y on all five criteria. Owner scoring pending (Claude's earlier labels proved stricter than the owner's).
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.

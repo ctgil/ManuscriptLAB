@@ -149,8 +149,11 @@ def cmd_review(a) -> int:
     cfg["editorial"]["max_calls"] = min(max(cfg["editorial"]["max_calls"], 2 * a.max_packets), 2 * hard_cap)
     if a.max_packets <= cfg["editorial"]["control_packets"]:
         cfg["editorial"]["control_packets"] = 0 if a.max_packets == 1 else 1
+    patterns = [x.strip() for x in a.patterns.split(",") if x.strip()] if a.patterns else None
+    if patterns and len(patterns) > a.max_packets:
+        raise ValueError("--patterns lists more groups than --max-packets allows")
     adapter = _adapter(a, cfg)
-    plan_fn = lambda dx, run_id: plan_packets(dx.doc, dx.evidence, cfg, run_id, a.max_packets)
+    plan_fn = lambda dx, run_id: plan_packets(dx.doc, dx.evidence, cfg, run_id, a.max_packets, patterns)
     label = lambda plan: (f"editorial review of {len(plan['packets'])} packet(s) (cap {a.max_packets}) drawn from "
                           f"{plan['candidate_pool']} promoted candidates + control sample; deterministic diagnostics of all included prose")
     return execute_review(Path(a.epub), cfg, Path(a.out), adapter, "review", plan_fn, label)
@@ -244,6 +247,8 @@ def register(sub) -> None:
     r.add_argument("epub")
     r.add_argument("--out", required=True)
     r.add_argument("--max-packets", type=int, default=10)
+    r.add_argument("--patterns", help="Comma-separated pattern IDs to send, in order, with no control packet "
+                                      "(e.g. SYN02-VBG-TRAILING,LEXP-EM-DASH); for comparing models on fixed packets")
     model_args(r)
     r.set_defaults(func=cmd_review)
     d = sub.add_parser("doctor", help="Check the local model endpoint; --smoke runs the synthetic live smoke")

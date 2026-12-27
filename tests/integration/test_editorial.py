@@ -457,3 +457,14 @@ def test_chapter_numbers_from_supplied_headings_are_supported(plan, dx):
         assert val(p, env(p, [f]), dx).rejected == []
     f["assessment"] = "The cluster in chapter 97 is dense."
     assert val(p, env(p, [f]), dx).rejected[0]["reason"] == "unsupported numeric claim: 97"
+
+
+def test_plan_with_patterns_sends_exactly_those_groups_in_order(dx):
+    from manuscriptlab.config import load_config
+    from manuscriptlab.editorial.packets import plan_packets
+    promoted = [e["pattern_id"] for e in sorted((e for e in dx.evidence if e["promoted"]), key=lambda e: -e["rank"])][:2]
+    plan = plan_packets(dx.doc, dx.evidence, load_config(), "RUN-P", 5, promoted)
+    got = [next(e["pattern_id"] for e in dx.evidence if e["evidence_id"] == p["evidence_ids"][0]) for p in plan["packets"]]
+    assert got == promoted and all(p["kind"] == "evidence" for p in plan["packets"])
+    with pytest.raises(ValueError, match="not found"):
+        plan_packets(dx.doc, dx.evidence, load_config(), "RUN-P", 5, ["NO-SUCH-PATTERN"])

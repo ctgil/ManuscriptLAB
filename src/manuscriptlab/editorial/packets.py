@@ -230,11 +230,21 @@ class PacketBuilder:
         return out
 
 
-def plan_packets(doc, evidence: list[dict], cfg: dict, run_id: str, max_packets: int) -> dict:
+def plan_packets(doc, evidence: list[dict], cfg: dict, run_id: str, max_packets: int,
+                 patterns: list[str] | None = None) -> dict:
+    """Default: top-ranked selected candidates + control sample. With `patterns`: exactly the promoted records whose
+    pattern_id is listed, in the listed order, and no control packet (a fixed set for comparing models)."""
     ec = cfg["editorial"]
     pb = PacketBuilder(doc, evidence, cfg, run_id)
-    selected = sorted((e for e in evidence if e["selected"]), key=lambda e: e["rank"])
-    n_control = min(ec["control_packets"], max_packets)
+    if patterns:
+        by_pid = {e["pattern_id"]: e for e in evidence if e["promoted"]}
+        missing = [x for x in patterns if x not in by_pid]
+        if missing:
+            raise ValueError(f"--patterns not found among promoted evidence: {', '.join(missing)}")
+        selected, n_control = [by_pid[x] for x in patterns], 0
+    else:
+        selected = sorted((e for e in evidence if e["selected"]), key=lambda e: e["rank"])
+        n_control = min(ec["control_packets"], max_packets)
     n_ev = max_packets - n_control
     packets, skipped = [], []
     for e in selected:
