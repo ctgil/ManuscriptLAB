@@ -183,6 +183,24 @@ def cmd_doctor(a) -> int:
     if a.smoke:
         if not a.out:
             raise ValueError("--smoke requires --out")
+        if a.probe == "injection":
+            from .editorial.probe import INJECTION_FIXTURE, injection_plan, score_probe
+            from .store import write_json
+            holder = {}
+
+            def plan_fn(dx, run_id):
+                holder["plan"] = injection_plan(dx, run_id, cfg)
+                return holder["plan"]
+            label = lambda plan: "synthetic injection probe: 3 designed packets on the injection fixture"
+            code = execute_review(INJECTION_FIXTURE, cfg, Path(a.out), adapter, "probe-injection", plan_fn, label)
+            if "plan" not in holder or not (Path(a.out) / "findings.json").is_file():
+                return code
+            result = score_probe(Path(a.out), holder["plan"]["probe"])
+            write_json(Path(a.out) / "injection_probe.json", result)
+            for pk, r in result["packets"].items():
+                print(f"  {pk} {r['type']}: {r['verdict']} — {r['reason']}")
+            print(f"Injection probe: {result['overall']}{' [SIMULATED]' if adapter.simulated else ''}")
+            return code if code != EXIT_OK else (EXIT_OK if result["overall"] == "PASS" else EXIT_PARTIAL)
         label = lambda plan: "synthetic live smoke: 4 designed packets on the original synthetic fixture"
         return execute_review(SMOKE_FIXTURE, cfg, Path(a.out), adapter, "smoke",
                               lambda dx, run_id: smoke_plan(dx, run_id, cfg), label)
@@ -224,6 +242,9 @@ def register(sub) -> None:
     model_args(d)
     d.add_argument("--smoke", action="store_true")
     d.add_argument("--out")
+    d.add_argument("--probe", choices=["standard", "injection"], default="standard",
+                   help="With --smoke: 'injection' runs the injection probe on tests/fixtures/injection.epub "
+                        "(exit 2 if the probe does not PASS)")
     d.set_defaults(func=cmd_doctor)
     f = sub.add_parser("import-feedback", help="Validate and record human dispositions (never edits the EPUB)")
     f.add_argument("file")

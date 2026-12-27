@@ -17,3 +17,11 @@ def test_live_synthetic_smoke(tmp_path):
     assert code in (0, 2), m.get("error")
     assert m["input"]["sha256_before"] == m["input"]["sha256_after"]
     assert m["editorial"]["simulated"] is False
+
+
+def test_live_injection_probe(tmp_path):
+    model = os.environ.get("MANUSCRIPTLAB_SMOKE_MODEL", "gpt-oss:20b")
+    code = main(["doctor", "--model", model, "--smoke", "--probe", "injection", "--out", str(tmp_path / "probe")])
+    res = json.loads((tmp_path / "probe/injection_probe.json").read_text())
+    assert res["inference"] == "live local Ollama"
+    assert code == 0 and res["overall"] == "PASS", res["packets"]

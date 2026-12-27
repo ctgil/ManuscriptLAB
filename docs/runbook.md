@@ -11,7 +11,8 @@ uv sync --frozen                      # reproducible env from uv.lock (needs net
 uv run pytest -q                      # offline suite; live test deselected
 uv run manuscriptlab doctor --model gpt-oss:20b                         # preflight, no text sent
 uv run manuscriptlab doctor --model gpt-oss:20b --smoke --out runs/smoke-$(date +%Y%m%d-%H%M%S)
-uv run pytest -m live                 # same smoke via pytest (synthetic fixture only)
+uv run manuscriptlab doctor --model gpt-oss:20b --smoke --probe injection --out runs/probe-$(date +%Y%m%d-%H%M%S)
+uv run pytest -m live                 # smoke + injection probe via pytest (synthetic fixtures only)
 ```
 
 ## 2. Private manuscript — supervised pilot (owner only, never via Claude Code)

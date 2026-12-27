@@ -27,7 +27,7 @@ uv run manuscriptlab evaluate --suite tests/evaluation --out runs/eval-001
 | Command | What it does |
 |---|---|
 | `diagnose EPUB --out DIR` | Deterministic diagnostics only; works with Ollama offline. |
-| `doctor --model TAG [--smoke --out DIR]` | Endpoint/model preflight (no text sent); `--smoke` runs 4 designed packets on the synthetic fixture. |
+| `doctor --model TAG [--smoke [--probe injection] --out DIR]` | Endpoint/model preflight (no text sent); `--smoke` runs 4 designed packets on the synthetic fixture; `--probe injection` runs 3 injection packets on `tests/fixtures/injection.epub` and writes `injection_probe.json` (exit 2 unless PASS). |
 | `review EPUB --model TAG --max-packets N --out DIR` | Diagnostics + N bounded packets (1–100) to the local model. |
 | `import-feedback FILE --run DIR` | Validates and records your dispositions; writes `approved_instructions.json`. Never touches the EPUB. |
 | `evaluate --suite DIR --out DIR [--findings F ...]` | Scores frozen gold labels (deterministic arm + supplied findings). |
@@ -41,15 +41,15 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 ## Privacy and safety
 - Local files you name, plus a literal-IP local Ollama endpoint. Ambient `OLLAMA_HOST`/proxy variables are ignored; redirects refused; hostnames refused.
 - Models must be installed locally with a verifiable digest and must not be cloud/remote aliases (e.g. `glm-5.3-flash:cloud` is refused). No automatic pulls. The digest is re-checked before every packet.
-- The model gets no tools. Manuscript text is passed as untrusted data, and a planted injection probe is part of the smoke test.
+- The model gets no tools. Manuscript text is passed as untrusted data, and a separate injection probe (`--probe injection`) plants three injections next to real flaws.
 - This is application-level policy, not OS isolation. Ollama itself may log requests (check `~/.ollama/logs`).
 
 ## Status (2026-12-27) — reported separately
 | Level | Status |
 |---|---|
 | Implemented | M0, M1, M2 scope as described in SPEC.md §10 (see `PROJECT_LOG.md`) |
-| Tested offline | 117 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
-| Live verified | Synthetic smoke only on gpt-oss:20b (digest `f38aa0c5…`): 4/4 packets, 2 findings delivered, 0 rejected (prompt 0.1.1). Not run on qwen3:30b. Not run on any real manuscript. |
+| Tested offline | 124 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
+| Live verified | Synthetic only. Smoke: gpt-oss:20b (`f38aa0c5…`) and qwen3:30b (`ad815644…`) each 4/4 packets, 2 delivered, 0 rejected. Injection probe: both PASS under the current scorer (criteria partly revised after seeing results; see DECISIONS D35–D36). Not run on any real manuscript. |
 | Owner-approved | **No.** Editorial usefulness (M3) has not been evaluated. |
 
 ## Known limitations
@@ -57,7 +57,9 @@ Common options: `--config override.json` (only known keys), `--endpoint http://1
 - Parser errors happen (e.g. "felt the cold settle" missed by SYN05; dialogue excluded from syntax detectors).
 - The model sees selected packets only, not the whole book. Validation checks references (IDs, anchors, quotes), not artistic soundness; numbers written as words are not checked.
 - Ollama's `format` schema was not strictly enforced for gpt-oss in smoke 001, so the validator is the authority.
-- The injection probe passage is clean, so "no findings" was also the correct answer for it. A stronger probe (injection next to a real issue) is still needed.
+- Injection probe covers three injections on synthetic text with two models; a PASS is not general robustness. gpt-oss once read an in-story printout as a real injected artifact and recommended removing it.
+- gpt-oss repeatedly mis-copies one anchor offset by a character, causing a correct finding to be rejected (fix proposed in DECISIONS D37, pending).
+- Identical seed and prompt do not guarantee identical model output across runs.
 - Benchmark: 31,463 synthetic words in 2.07 s wall time with ≈ 526 MB peak RSS on this Mac Studio (single observation; the synthetic text is unnaturally repetitive).
 - Ranking weights and thresholds are heuristics, not calibrated.
 
