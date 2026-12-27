@@ -1,0 +1,12 @@
+# Private / generated artifacts — never commit run outputs (they can contain manuscript text)
+runs/
+*.sqlite
+*.sqlite-journal
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tmp
+# Never commit private manuscripts
+*.private.epub
+private/

@@ -1,0 +1,31 @@
+[project]
+name = "manuscriptlab"
+version = "0.1.0"
+description = "Local computational manuscript diagnostics for English fiction (advisory only; never edits manuscripts)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "spacy==3.8.21",
+    "en_core_web_md @ https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl",
+]
+
+[project.scripts]
+manuscriptlab = "manuscriptlab.cli:main"
+
+[dependency-groups]
+dev = ["pytest==8.4.2"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manuscriptlab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["spacy: requires installed spaCy pipeline", "live: requires live local Ollama (owner-run)"]
+addopts = "-m 'not live'"

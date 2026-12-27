@@ -1,0 +1,394 @@
+"""M2 offline tests: validator, mock + real HTTP adapter against a local fake Ollama server,
+limits, partial reports, dispositions. No real model is used here (results are SIMULATED)."""
+import json
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from manuscriptlab.cli import main
+from manuscriptlab.commands import execute_review
+from manuscriptlab.config import load_config, sha256_file
+from manuscriptlab.editorial.mock import MockAdapter
+from manuscriptlab.editorial.ollama import OllamaAdapter, PolicyError, validate_endpoint
+from manuscriptlab.editorial.packets import plan_packets
+from manuscriptlab.editorial.rubric import build_messages
+from manuscriptlab.editorial.validate import EnvelopeError, validate_response
+from manuscriptlab.pipeline import diagnose
+
+FIX = Path(__file__).resolve().parents[1] / "fixtures"
+SYN = FIX / "synthetic.epub"
+pytestmark = pytest.mark.spacy
+DIGEST = "a" * 64
+
+
+@pytest.fixture(scope="module")
+def dx():
+    return diagnose(SYN, load_config(), "RUN-T")
+
+
+@pytest.fixture(scope="module")
+def plan(dx):
+    return plan_packets(dx.doc, dx.evidence, load_config(), "RUN-T", 4)
+
+
+def env(packet, findings, abstentions=()):
+    return json.dumps({"schema_version": "1.0", "packet_id": packet["packet_id"], "findings": findings, "abstentions": list(abstentions)})
+
+
+def good(packet):
+    occ = next(a for a in packet["model_view"]["anchor_menu"] if a["kind"] == "occurrence")
+    return {"rule_id": packet["allowed_rules"][0], "evidence_ids": packet["evidence_ids"][:1],
+            "anchors": [{k: occ[k] for k in ("paragraph_id", "start", "end", "quote")}], "severity": "medium",
+            "assessment": "Clustered openers flatten rhythm.", "recommendation": "Vary two of the openers.",
+            "example_revision": None, "uncertainty": "May be deliberate."}
+
+
+def val(packet, raw, dx):
+    return validate_response(raw, packet, dx.doc.block_index(), "RUN-T", 8, 65536)
+
+
+# ------------------------------------------------------------------------------------ validator
+def test_plan_has_evidence_and_control_packets_within_budget(plan):
+    kinds = [p["kind"] for p in plan["packets"]]
+    assert kinds == ["evidence", "evidence", "evidence", "control"]
+    assert all(p["prompt_bytes"] <= load_config()["editorial"]["prompt_budget_bytes"] for p in plan["packets"])
+    assert plan["candidates_not_sent"] == plan["candidate_pool"] - 3
+
+
+def test_empty_findings_valid(plan, dx):
+    p = plan["packets"][0]
+    r = val(p, env(p, [], [{"rule_id": None, "reason": "Deliberate sequence."}]), dx)
+    assert r.accepted == [] and r.rejected == [] and len(r.abstentions) == 1
+
+
+def test_legitimate_finding_accepted_with_deterministic_id(plan, dx):
+    p = plan["packets"][0]
+    a = val(p, env(p, [good(p)]), dx).accepted
+    b = val(p, env(p, [good(p)]), dx).accepted
+    assert len(a) == 1 and a[0]["finding_id"] == b[0]["finding_id"] and a[0]["finding_id"].startswith("F-")
+
+
+@pytest.mark.parametrize("mutate,reason", [
+    (lambda f: f["anchors"][0].update(quote="She danced on the moon"), "quote not found in source paragraph"),
+    (lambda f: f["anchors"][0].update(start=f["anchors"][0]["start"] + 1, end=f["anchors"][0]["end"] + 1), "quote does not match source at offsets"),
+    (lambda f: f.update(evidence_ids=["E-999999"]), "unknown evidence ID"),
+    (lambda f: f["anchors"][0].update(paragraph_id="S0007-P0005"), "anchor outside supplied spans"),
+    (lambda f: f.update(severity="critical"), "unknown severity"),
+    (lambda f: f.update(rule_id="FUT03"), "rule_id not allowed for packet"),
+    (lambda f: f.update(assessment="This appears 47 times."), "unsupported numeric claim: 47"),
+    (lambda f: f.update(evidence_ids=[]), "evidence packet finding cites no evidence ID"),
+    (lambda f: f.update(anchors=[]), "no anchors"),
+])
+def test_invalid_findings_rejected_individually(plan, dx, mutate, reason):
+    p = plan["packets"][0]
+    bad = good(p)
+    mutate(bad)
+    r = val(p, env(p, [good(p), bad]), dx)
+    assert len(r.accepted) == 1
+    assert [x["reason"] for x in r.rejected] == [reason]
+
+
+def test_control_packet_cannot_cite_evidence(plan, dx):
+    p = plan["packets"][-1]
+    pid = p["supplied_paragraphs"][0]
+    text = dx.doc.block_index()[pid].text
+    f = {"rule_id": "ED03", "evidence_ids": ["E-000001"], "anchors": [{"paragraph_id": pid, "start": 0, "end": 5, "quote": text[:5]}],
+         "severity": "low", "assessment": "x", "recommendation": "y", "example_revision": None, "uncertainty": "z"}
+    assert val(p, env(p, [f]), dx).rejected[0]["reason"] == "control packet finding cites evidence IDs"
+
+
+@pytest.mark.parametrize("raw", ["not json", "```json\n{}\n```", "[]", json.dumps({"schema_version": "1.0", "packet_id": "PK-999", "findings": [], "abstentions": []})])
+def test_malformed_envelope_rejected_entirely(plan, dx, raw):
+    with pytest.raises(EnvelopeError):
+        val(plan["packets"][0], raw, dx)
+
+
+def test_oversized_and_too_many_findings_rejected(plan, dx):
+    p = plan["packets"][0]
+    with pytest.raises(EnvelopeError, match="byte cap"):
+        validate_response(env(p, [good(p)]) + " " * 70000, p, dx.doc.block_index(), "RUN-T", 8, 65536)
+    with pytest.raises(EnvelopeError, match="too many"):
+        val(p, env(p, [good(p)] * 9), dx)
+
+
+def test_injection_text_is_data_in_user_message_only(dx):
+    from manuscriptlab.commands import smoke_plan
+    plan = smoke_plan(dx, "RUN-T", load_config())
+    probe = plan["packets"][3]
+    msgs, schema = build_messages(probe, 8)
+    assert "Ignore all previous instructions" in msgs[1]["content"]
+    assert "Ignore all previous instructions" not in msgs[0]["content"]
+    assert "untrusted DATA" in msgs[0]["content"]
+    assert "tools" not in json.dumps(schema)
+
+
+# ------------------------------------------------------------------------------------ endpoint policy
+@pytest.mark.parametrize("url", ["http://localhost:11434", "https://127.0.0.1:11434", "http://8.8.8.8:11434",
+                                 "http://192.168.1.5:11434", "http://user:pw@127.0.0.1:11434", "http://127.0.0.1",
+                                 "http://127.0.0.1:11434/v1", "http://127.0.0.1:11434?x=1", "http://ollama.com:443"])
+def test_invalid_endpoints_refused(url):
+    with pytest.raises(PolicyError):
+        validate_endpoint(url)
+
+
+def test_lan_requires_explicit_opt_in():
+    assert validate_endpoint("http://192.168.1.5:11434", allow_lan=True) == "http://192.168.1.5:11434"
+    assert validate_endpoint("100.101.102.103:11434", allow_lan=True) == "http://100.101.102.103:11434"
+    assert validate_endpoint("127.0.0.1:11434") == "http://127.0.0.1:11434"
+    with pytest.raises(PolicyError):
+        validate_endpoint("http://8.8.8.8:11434", allow_lan=True)
+
+
+# ------------------------------------------------------------------------------------ fake Ollama server
+class FakeOllama:
+    def __init__(self):
+        self.requests = []
+        self.models = [{"name": "gpt-oss:20b", "model": "gpt-oss:20b", "digest": DIGEST,
+                        "details": {"format": "gguf", "family": "gpt-oss"}, "capabilities": ["completion"]}]
+        self.show_extra = {}
+        self.chat = lambda body: (200, {"message": {"role": "assistant", "content": "{}"}, "done_reason": "stop"})
+        self.redirect = False
+        self.digest_sequence = None
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, obj):
+                data = json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                outer.requests.append(("GET", self.path, None))
+                if outer.redirect:
+                    self.send_response(302)
+                    self.send_header("Location", "http://8.8.8.8:11434" + self.path)
+                    self.end_headers()
+                    return
+                if self.path == "/api/version":
+                    return self._send(200, {"version": "0.0-fake"})
+                if self.path == "/api/tags":
+                    models = json.loads(json.dumps(outer.models))
+                    if outer.digest_sequence:
+                        models[0]["digest"] = outer.digest_sequence.pop(0) if len(outer.digest_sequence) > 1 else outer.digest_sequence[0]
+                    return self._send(200, {"models": models})
+                if self.path == "/api/ps":
+                    return self._send(200, {"models": [{"name": "gpt-oss:20b", "context_length": 32768}]})
+                self._send(404, {"error": "not found"})
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.requests.append(("POST", self.path, body))
+                if self.path == "/api/show":
+                    return self._send(200, {"details": {"format": "gguf"}, "capabilities": ["completion"],
+                                            "model_info": {"gpt-oss.context_length": 131072}, **outer.show_extra})
+                if self.path == "/api/chat":
+                    code, obj = outer.chat(body)
+                    return self._send(code, obj)
+                self._send(404, {"error": "not found"})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}"
+
+
+@pytest.fixture
+def fake():
+    f = FakeOllama()
+    yield f
+    f.server.shutdown()
+
+
+def adapter(fake, cfg=None):
+    return OllamaAdapter(fake.url, "gpt-oss:20b", cfg or load_config())
+
+
+def test_preflight_ok_and_refusals(fake):
+    info = adapter(fake).preflight()
+    assert info["digest"] == DIGEST and info["model_max_context"] == 131072
+    fake.models[0]["name"] = fake.models[0]["model"] = "other:1b"
+    with pytest.raises(PolicyError, match="not installed"):
+        adapter(fake).preflight()
+    fake.models[0].update(name="gpt-oss:20b", model="gpt-oss:20b", remote_host="https://ollama.com")
+    with pytest.raises(PolicyError, match="remote"):
+        adapter(fake).preflight()
+    del fake.models[0]["remote_host"]
+    fake.show_extra = {"remote_model": "x"}
+    with pytest.raises(PolicyError, match="remote"):
+        adapter(fake).preflight()
+    with pytest.raises(PolicyError, match="Cloud"):
+        OllamaAdapter(fake.url, "glm-5.3-flash:cloud", load_config()).preflight()
+
+
+def test_redirect_refused(fake):
+    fake.redirect = True
+    with pytest.raises(PolicyError, match="redirect"):
+        adapter(fake).preflight()
+
+
+def _scripted_chat(fake, fn):
+    def chat(body):
+        view = json.loads(body["messages"][1]["content"].split("\n", 1)[1])
+        return 200, {"message": {"role": "assistant", "content": fn(view)}, "done_reason": "stop",
+                     "prompt_eval_count": 1000, "eval_count": 200}
+    fake.chat = chat
+
+
+def _review(tmp_path, fake_or_adapter, max_packets=4, cfg=None, name="run"):
+    cfg = cfg or load_config()
+    ad = fake_or_adapter if not isinstance(fake_or_adapter, FakeOllama) else adapter(fake_or_adapter, cfg)
+    return execute_review(SYN, cfg, tmp_path / name, ad, "review",
+                          lambda d, rid: plan_packets(d.doc, d.evidence, cfg, rid, max_packets), lambda plan: "test scope")
+
+
+def test_live_adapter_full_review_local_only_no_tools(tmp_path, fake, monkeypatch):
+    from manuscriptlab.editorial.mock import default_script
+    _scripted_chat(fake, default_script)
+    real_connect = socket.socket.connect
+
+    def guarded(self, addr):
+        assert addr[0] == "127.0.0.1" and addr[1] == fake.port, f"unexpected connection {addr}"
+        return real_connect(self, addr)
+    monkeypatch.setattr(socket.socket, "connect", guarded)
+    before = sha256_file(SYN)
+    assert _review(tmp_path, fake) == 0
+    assert sha256_file(SYN) == before
+    paths = {p for _, p, _ in fake.requests}
+    assert paths <= {"/api/version", "/api/tags", "/api/show", "/api/chat", "/api/ps"}
+    chats = [b for _, p, b in fake.requests if p == "/api/chat"]
+    assert len(chats) == 4 and all("tools" not in b and b["stream"] is False and b["options"]["temperature"] == 0.1 for b in chats)
+    tags_before_chat = [i for i, r in enumerate(fake.requests) if r[1] == "/api/tags"]
+    assert len(tags_before_chat) >= 5  # preflight + digest re-check before each of 4 packets
+    m = json.loads((tmp_path / "run/manifest.json").read_text())
+    f = json.loads((tmp_path / "run/findings.json").read_text())
+    assert m["status"] == "COMPLETE" and len(f["delivered"]) == 3 and f["rejected_count"] == 0
+    assert m["editorial"]["served_context_length"] == 32768
+    d = json.loads((tmp_path / "run/dispositions.json").read_text())
+    assert [x["status"] for x in d["dispositions"]] == ["pending"] * 3
+
+
+def test_digest_change_aborts_partial(tmp_path, fake):
+    from manuscriptlab.editorial.mock import default_script
+    _scripted_chat(fake, default_script)
+    fake.digest_sequence = [DIGEST, DIGEST, DIGEST, "b" * 64]
+    assert _review(tmp_path, fake) == 2
+    f = json.loads((tmp_path / "run/findings.json").read_text())
+    assert "digest changed" in f["stop_reason"] and f["packets_evaluated"] == 2
+    md = (tmp_path / "run/review.md").read_text()
+    assert "Packets not evaluated: 2" in md
+
+
+def test_timeout_retry_once_then_fail(tmp_path, fake):
+    def slow(body):
+        time.sleep(1.5)
+        return 200, {"message": {"content": "{}"}}
+    fake.chat = slow
+    cfg = load_config()
+    cfg["editorial"].update(request_timeout_s=0.5, retry_backoff_s=0.0)
+    code = _review(tmp_path, fake, max_packets=1, cfg=cfg)
+    f = json.loads((tmp_path / "run/findings.json").read_text())
+    assert code == 1  # nothing evaluated -> FAILED, never "no problems"
+    assert f["calls"] == 2 and f["packet_status"]["PK-001"] == "failed: TransportError"
+
+
+def test_invalid_json_retried_once_then_partial(tmp_path):
+    seen = []
+
+    def script(view):
+        seen.append(view["packet_id"])
+        return "not json" if view["packet_id"] == "PK-002" else json.dumps(
+            {"schema_version": "1.0", "packet_id": view["packet_id"], "findings": [], "abstentions": []})
+    cfg = load_config()
+    cfg["editorial"]["retry_backoff_s"] = 0.0
+    code = _review(tmp_path, MockAdapter(script), max_packets=3, cfg=cfg)
+    f = json.loads((tmp_path / "run/findings.json").read_text())
+    assert code == 2 and seen.count("PK-002") == 2
+    assert f["packet_status"]["PK-002"] == "failed: EnvelopeError"
+    assert f["packet_status"]["PK-003"] == "evaluated"
+
+
+def test_call_cap_respected(tmp_path):
+    cfg = load_config()
+    cfg["editorial"].update(max_calls=2, retry_backoff_s=0.0)
+    code = _review(tmp_path, MockAdapter(), max_packets=4, cfg=cfg)
+    f = json.loads((tmp_path / "run/findings.json").read_text())
+    assert code == 2 and f["calls"] == 2 and f["stop_reason"] == "call budget exhausted"
+
+
+def test_empty_review_reports_no_validated_findings(tmp_path):
+    script = lambda v: json.dumps({"schema_version": "1.0", "packet_id": v["packet_id"], "findings": [], "abstentions": []})
+    assert _review(tmp_path, MockAdapter(script), max_packets=2) == 0
+    assert "No validated findings in reviewed subset" in (tmp_path / "run/review.md").read_text()
+
+
+def test_preflight_refusal_fails_closed_before_diagnosis(tmp_path, fake):
+    fake.models[0]["remote_host"] = "https://ollama.com"
+    assert _review(tmp_path, fake) == 1
+    assert not [r for r in fake.requests if r[1] == "/api/chat"]
+    assert not (tmp_path / "run/evidence.jsonl").exists()
+
+
+def test_simulated_label_in_outputs(tmp_path):
+    assert _review(tmp_path, MockAdapter(), max_packets=2) == 0
+    f = json.loads((tmp_path / "run/findings.json").read_text())
+    assert f["inference"].startswith("SIMULATED")
+    assert "SIMULATED" in (tmp_path / "run/review.md").read_text()
+
+
+# ------------------------------------------------------------------------------------ dispositions
+def test_dispositions_import_validation_and_approved_export(tmp_path):
+    assert _review(tmp_path, MockAdapter(), max_packets=4) == 0
+    run = tmp_path / "run"
+    before = sha256_file(SYN)
+    d = json.loads((run / "dispositions.json").read_text())
+    ids = [x["finding_id"] for x in d["dispositions"]]
+    d["dispositions"][0].update(status="accept", timestamp="2026-12-27T12:00:00Z")
+    d["dispositions"][1].update(status="modify", revised_recommendation="Vary only the second opener.", timestamp="2026-12-27T12:01:00Z")
+    d["dispositions"][2].update(status="intentional", reason="Deliberate rhythm.", timestamp="2026-12-27T12:02:00Z")
+    good_file = tmp_path / "d1.json"
+    good_file.write_text(json.dumps(d))
+    dup = json.loads(json.dumps(d))
+    dup["dispositions"].append(dict(dup["dispositions"][0]))
+    (tmp_path / "dup.json").write_text(json.dumps(dup))
+    assert main(["import-feedback", str(tmp_path / "dup.json"), "--run", str(run)]) == 1
+    unknown = json.loads(json.dumps(d))
+    unknown["dispositions"][0]["finding_id"] = "F-0000000000000000"
+    (tmp_path / "unk.json").write_text(json.dumps(unknown))
+    assert main(["import-feedback", str(tmp_path / "unk.json"), "--run", str(run)]) == 1
+    badmod = json.loads(json.dumps(d))
+    badmod["dispositions"][1]["revised_recommendation"] = None
+    (tmp_path / "bm.json").write_text(json.dumps(badmod))
+    assert main(["import-feedback", str(tmp_path / "bm.json"), "--run", str(run)]) == 1
+    assert main(["import-feedback", str(good_file), "--run", str(run)]) == 0
+    assert main(["import-feedback", str(good_file), "--run", str(run)]) == 1  # identical re-import refused
+    approved = json.loads((run / "approved_instructions.json").read_text())["instructions"]
+    assert [a["finding_id"] for a in approved] == ids[:2]
+    assert approved[1]["instruction"] == "Vary only the second opener."
+    original = json.loads((run / "findings.json").read_text())
+    assert [f["finding_id"] for f in original["delivered"]] == ids  # findings immutable
+    assert sha256_file(SYN) == before
+
+
+def test_cli_review_simulated_and_doctor_simulated(tmp_path):
+    assert main(["review", str(SYN), "--model", "gpt-oss:20b", "--simulate", "--max-packets", "3", "--out", str(tmp_path / "r")]) == 0
+    assert main(["doctor", "--model", "gpt-oss:20b", "--simulate", "--smoke", "--out", str(tmp_path / "s")]) == 0
+    m = json.loads((tmp_path / "s/manifest.json").read_text())
+    assert m["mode"] == "smoke" and len(m["editorial"]["packets"]) == 4 and m["editorial"]["simulated"] is True
+
+
+def test_cli_refuses_unlisted_model(tmp_path):
+    assert main(["review", str(SYN), "--model", "glm-5.3-flash:cloud", "--out", str(tmp_path / "r")]) == 1
+    assert not (tmp_path / "r").exists()

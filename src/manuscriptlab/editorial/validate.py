@@ -1,0 +1,184 @@
+"""Deterministic validation of model responses (reference integrity only, not artistic validity).
+
+Envelope errors (not a JSON object, wrong schema_version/packet_id, missing/invalid lists, too
+many findings, oversized) reject the WHOLE response. Individual findings failing any check are
+rejected with a logged reason; quotations are never repaired and intended sources never inferred.
+
+Finding ID = "F-" + first 16 hex of SHA-256 over canonical JSON of
+(run_id, rule_id, sorted anchors (paragraph_id,start,end), sorted evidence_ids, normalized
+recommendation). Identical IDs within a run are, by construction, identical claims and are merged
+as duplicates (provenance keeps every packet_id); there is no other collision handling.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+
+from ..config import canonical_json
+
+SEVERITIES = {"low", "medium", "high"}
+MAX_TEXT = 2000
+
+
+class EnvelopeError(ValueError):
+    pass
+
+
+@dataclass
+class ValidationResult:
+    accepted: list[dict] = field(default_factory=list)
+    rejected: list[dict] = field(default_factory=list)  # {"reason":..., "finding": raw}
+    abstentions: list[dict] = field(default_factory=list)
+    malformed_abstentions: int = 0
+
+
+def parse_envelope(raw: str, packet: dict, max_findings: int, max_bytes: int) -> dict:
+    if len(raw.encode("utf-8")) > max_bytes:
+        raise EnvelopeError("response exceeds byte cap")
+    s = raw.strip()
+    try:
+        obj = json.loads(s)
+    except json.JSONDecodeError as exc:
+        raise EnvelopeError(f"invalid JSON: {exc.msg}") from None
+    if not isinstance(obj, dict):
+        raise EnvelopeError("response is not a JSON object")
+    if obj.get("schema_version") != "1.0":
+        raise EnvelopeError("schema_version must be '1.0'")
+    if obj.get("packet_id") != packet["packet_id"]:
+        raise EnvelopeError("packet_id mismatch")
+    if not isinstance(obj.get("findings"), list) or not isinstance(obj.get("abstentions", []), list):
+        raise EnvelopeError("findings/abstentions must be lists")
+    if len(obj["findings"]) > max_findings:
+        raise EnvelopeError(f"too many findings ({len(obj['findings'])} > {max_findings})")
+    return obj
+
+
+def _numbers(text: str) -> set[str]:
+    return {n.rstrip(".") for n in re.findall(r"\d+(?:\.\d+)?", text)}
+
+
+def _allowed_numbers(packet: dict) -> set[str]:
+    nums = set()
+    for e in packet["model_view"]["evidence"]:
+        for v in [e["occurrence_total"], e["affected_sections"], e["eligible_sections"], *e["metric"].values()]:
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                nums.add(str(v))
+                if isinstance(v, float) and v.is_integer():
+                    nums.add(str(int(v)))
+                if isinstance(v, float):
+                    nums.update({f"{v:.1f}", f"{v:.2f}", str(round(v))})
+    nums.add(str(len(packet["model_view"]["anchor_menu"])))
+    return nums
+
+
+def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
+    """Return a rejection reason or None if valid."""
+    if not isinstance(f, dict):
+        return "finding is not an object"
+    req = {"rule_id": str, "evidence_ids": list, "anchors": list, "severity": str, "assessment": str,
+           "recommendation": str}
+    for k, t in req.items():
+        if not isinstance(f.get(k), t):
+            return f"missing or wrong type: {k}"
+    if f["rule_id"] not in packet["allowed_rules"]:
+        return "rule_id not allowed for packet"
+    if f["severity"] not in SEVERITIES:
+        return "unknown severity"
+    for k in ("assessment", "recommendation"):
+        if not f[k].strip() or len(f[k]) > MAX_TEXT:
+            return f"empty or oversized {k}"
+    ex = f.get("example_revision")
+    if ex is not None and (not isinstance(ex, str) or len(ex) > MAX_TEXT):
+        return "invalid example_revision"
+    unc = f.get("uncertainty")
+    if unc is not None and not isinstance(unc, str):
+        return "invalid uncertainty"
+    if packet["kind"] == "control":
+        if f["evidence_ids"]:
+            return "control packet finding cites evidence IDs"
+    else:
+        if not f["evidence_ids"]:
+            return "evidence packet finding cites no evidence ID"
+        if any(not isinstance(x, str) or x not in packet["evidence_ids"] for x in f["evidence_ids"]):
+            return "unknown evidence ID"
+    if not f["anchors"]:
+        return "no anchors"
+    supplied = set(packet["supplied_paragraphs"])
+    for a in f["anchors"]:
+        if not isinstance(a, dict) or not isinstance(a.get("paragraph_id"), str) or not isinstance(a.get("quote"), str):
+            return "malformed anchor"
+        if not all(isinstance(a.get(k), int) and not isinstance(a.get(k), bool) for k in ("start", "end")):
+            return "anchor offsets not integers"
+        if a["paragraph_id"] not in supplied:
+            return "anchor outside supplied spans"
+        b = doc_blocks.get(a["paragraph_id"])
+        if b is None:
+            return "unknown paragraph"
+        if not (0 <= a["start"] < a["end"] <= len(b.text)):
+            return "anchor offsets out of range"
+        if b.text[a["start"]:a["end"]] != a["quote"]:
+            return "quote does not match source at offsets" if a["quote"] in b.text else "quote not found in source paragraph"
+    allowed = _allowed_numbers(packet)
+    quoted = "".join(a["quote"] for a in f["anchors"])
+    for n in _numbers(f["assessment"]) | _numbers(f["recommendation"]):
+        if n not in allowed and n not in quoted:
+            return f"unsupported numeric claim: {n}"
+    return None
+
+
+def normalize_finding(f: dict, packet: dict, run_id: str) -> dict:
+    anchors = [{"paragraph_id": a["paragraph_id"], "start": a["start"], "end": a["end"], "quote": a["quote"]} for a in f["anchors"]]
+    anchors.sort(key=lambda a: (a["paragraph_id"], a["start"], a["end"]))
+    norm_rec = " ".join(f["recommendation"].lower().split())
+    key = canonical_json([run_id, f["rule_id"], [[a["paragraph_id"], a["start"], a["end"]] for a in anchors],
+                          sorted(f["evidence_ids"]), norm_rec])
+    return {"finding_id": "F-" + hashlib.sha256(key.encode()).hexdigest()[:16], "run_id": run_id,
+            "packet_id": packet["packet_id"], "packet_kind": packet["kind"], "rule_id": f["rule_id"],
+            "evidence_ids": sorted(f["evidence_ids"]), "anchors": anchors, "severity": f["severity"],
+            "assessment": f["assessment"].strip(), "recommendation": f["recommendation"].strip(),
+            "example_revision": f.get("example_revision") or None, "uncertainty": (f.get("uncertainty") or "").strip() or None,
+            "provenance": [packet["packet_id"]], "label": "model interpretation (validated references only)"}
+
+
+def validate_response(raw: str, packet: dict, doc_blocks: dict, run_id: str, max_findings: int, max_bytes: int) -> ValidationResult:
+    obj = parse_envelope(raw, packet, max_findings, max_bytes)
+    res = ValidationResult()
+    for f in obj["findings"]:
+        reason = check_finding(f, packet, doc_blocks)
+        if reason:
+            res.rejected.append({"packet_id": packet["packet_id"], "reason": reason, "finding": f})
+        else:
+            res.accepted.append(normalize_finding(f, packet, run_id))
+    for a in obj.get("abstentions", []):
+        if isinstance(a, dict) and isinstance(a.get("reason"), str) and a["reason"].strip():
+            res.abstentions.append({"packet_id": packet["packet_id"], "rule_id": a.get("rule_id"), "reason": a["reason"].strip()[:MAX_TEXT]})
+        else:
+            res.malformed_abstentions += 1  # counted, not displayed as an editorial statement
+    return res
+
+
+def merge(delivered: list[dict], new: list[dict]) -> int:
+    """Merge new validated findings into delivered; identical IDs (or identical rule+anchor set) merge.
+    Overlapping anchors with the same rule are kept and cross-referenced, never erased."""
+    dups = 0
+    by_id = {f["finding_id"]: f for f in delivered}
+    by_anchor = {(f["rule_id"], tuple((a["paragraph_id"], a["start"], a["end"]) for a in f["anchors"])): f for f in delivered}
+    for f in new:
+        akey = (f["rule_id"], tuple((a["paragraph_id"], a["start"], a["end"]) for a in f["anchors"]))
+        existing = by_id.get(f["finding_id"]) or by_anchor.get(akey)
+        if existing:
+            dups += 1
+            existing["provenance"] = sorted(set(existing["provenance"]) | set(f["provenance"]))
+            if existing["recommendation"] != f["recommendation"]:
+                existing.setdefault("alternative_recommendations", []).append(f["recommendation"])
+            continue
+        for g in delivered:
+            if g["rule_id"] == f["rule_id"] and any(a["paragraph_id"] == b["paragraph_id"] and a["start"] < b["end"] and b["start"] < a["end"]
+                                                    for a in f["anchors"] for b in g["anchors"]):
+                f.setdefault("overlaps_with", []).append(g["finding_id"])
+        delivered.append(f)
+        by_id[f["finding_id"]] = f
+        by_anchor[akey] = f
+    return dups

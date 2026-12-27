@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "rubric_version": "0.1.0",
+  "severity": {
+    "low": "minor style preference",
+    "medium": "material recurring readability or voice issue",
+    "high": "clear consequential confusion, structural or meaning error supported by the supplied evidence"
+  },
+  "allowed_actions": ["keep", "vary", "cut", "condense", "clarify", "reorder", "split", "combine", "restore-specificity", "author-decision"],
+  "humanizer": {
+    "path": "humanizer/SKILL.md",
+    "sha256": "887d5e3467a682da9b166e5293007f8bbbc299f8a6718ae00f26161b7d062b04",
+    "version": "2.5.1 (Hermes port of blader/humanizer; pinned copy, not latest upstream)",
+    "license": "MIT (c) 2025 Siqi Chen — see rules/humanizer/LICENSE",
+    "used_sections": {
+      "3": "LEX02,SYN02", "7": "LEX02", "9": "SYN03", "10": "SYN03", "11": "LEX01,LEX03", "14": "STY02",
+      "23": "LEX02", "24": "LEX02", "30": "ED01", "31": "STY01,ED03", "32": "ED03", "33": "SYN04,SYN01"
+    },
+    "omitted_sections": {
+      "1-2,4-6": "encyclopedic/promotional/notability/attribution patterns for non-fiction prose",
+      "8": "copula avoidance — expository register; not a fiction signal",
+      "12": "false ranges — expository",
+      "13": "passive voice — fiction uses it legitimately; not mapped in v0.1",
+      "15-19": "formatting (boldface, lists, title case, emoji, curly quotes) — EPUB typography, not prose style; curly quotes are correct typography",
+      "20-22": "chatbot communication artifacts — not applicable to fiction",
+      "25-29": "conclusions, hyphenated pairs, authority tropes, signposting, fragmented headers — expository",
+      "34": "reassurance kickers — expository",
+      "PERSONALITY AND SOUL, Process, Output Format, Full Example": "rewrite instructions; overridden by diagnostic-only task boundary"
+    }
+  },
+  "rules": {
+    "LEX01": {"name": "Repeated distinctive phrase", "scope": "manuscript", "question": "Is this recurring phrase distracting to a reader in context, or does it function as a motif, name, essential term or deliberate callback?", "exclusions": "Motifs, names, essential terminology, recurring dialogue conventions and deliberate callbacks are not problems.", "actions": ["keep", "vary", "cut", "author-decision"]},
+    "LEX02": {"name": "Generic filler or intensifiers", "scope": "sentence", "question": "Is the filler or intensifier redundant in this exact context?", "exclusions": "Preserve character idiolect and dialogue voice.", "actions": ["keep", "cut", "restore-specificity"]},
+    "LEX03": {"name": "Limited vocabulary variation", "scope": "section", "question": "Descriptive cue only.", "exclusions": "Never force synonyms or unnatural diction.", "actions": ["keep", "author-decision"]},
+    "SYN01": {"name": "Repeated temporal openings", "scope": "manuscript", "question": "Do these clause-initial temporal subordinate clauses (Before/After/When/While...) form habitual scaffolding that flattens rhythm, especially where clustered, or do they mark a genuine sequence?", "exclusions": "Real temporal sequence and isolated uses are fine; focus on clustering.", "actions": ["keep", "vary", "reorder", "combine", "author-decision"]},
+    "SYN02": {"name": "Repeated participial scaffolding", "scope": "manuscript", "question": "Is the repeated participial phrase rhythm excessive or does it blur the order of actions?", "exclusions": "Do not delete all subordinate detail; some participial phrases are efficient.", "actions": ["keep", "vary", "split", "reorder"]},
+    "SYN03": {"name": "Formulaic contrast or triples", "scope": "manuscript", "question": "Is the negative contrast or list-of-three formulaic, or does it carry rhetorical intent, character speech or real factual contrast?", "exclusions": "Preserve rhetorical intent, character speech and factual contrast.", "actions": ["keep", "vary", "cut", "condense"]},
+    "SYN04": {"name": "Repeated sentence openings", "scope": "section", "question": "Does the repeated opener weaken cadence in this scene?", "exclusions": "Fragments, anaphora and parallelism can be deliberate.", "actions": ["keep", "vary", "combine"]},
+    "SYN05": {"name": "Filter verbs", "scope": "sentence", "question": "Does the perception/cognition verb unnecessarily distance the point of view?", "exclusions": "Preserve epistemic uncertainty and moments where the act of noticing matters.", "actions": ["keep", "cut", "author-decision"]},
+    "STY01": {"name": "Monotonous rhythm", "scope": "passage", "question": "Do these consecutive sentences of very similar length create a monotonous cadence for this kind of scene?", "exclusions": "Never prescribe arbitrary sentence lengths; consider action vs reflection and voice.", "actions": ["keep", "vary", "split", "combine"]},
+    "STY02": {"name": "Punctuation habit", "scope": "manuscript", "question": "Is reliance on this punctuation mark habitual enough to distract?", "exclusions": "An em dash or fragment is not itself a defect.", "actions": ["keep", "vary"]},
+    "STY03": {"name": "Style shift", "scope": "window", "question": "Low-confidence descriptive cue only in v0.1.", "exclusions": "Consider POV, scene, dialogue share and intentional style.", "actions": ["author-decision"]},
+    "ED01": {"name": "Figurative overwriting", "scope": "sentence", "question": "Does the imagery obscure meaning or duplicate nearby detail?", "exclusions": "Do not remove effective imagery.", "actions": ["keep", "cut", "condense", "clarify"]},
+    "ED02": {"name": "Overexplaining emotion", "scope": "paragraph", "question": "Is the emotion already conveyed by action or dialogue in the supplied text?", "exclusions": "Do not invent unseen context.", "actions": ["keep", "cut", "condense"]},
+    "ED03": {"name": "Awkwardness or ambiguity", "scope": "sentence", "question": "Is the sentence confusing or awkward for a reader, as opposed to intentionally ambiguous or voiced?", "exclusions": "Distinguish intended ambiguity and voice from confusing prose.", "actions": ["keep", "clarify", "reorder", "split"]},
+    "ED04": {"name": "Exposition or dialogue weakness", "scope": "paragraph", "question": "Is exposition or dialogue doing unnecessary work in the supplied passage?", "exclusions": "No claims about speaker identity or whole-book pacing.", "actions": ["keep", "condense", "cut", "author-decision"]}
+  },
+  "control_packet_rules": ["ED01", "ED02", "ED03", "ED04", "LEX02", "SYN03", "SYN05"]
+}
