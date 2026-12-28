@@ -186,6 +186,13 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
             if f.get("example_revision"):
                 L.append(f"- Illustrative minimal revision (optional, not applied): {md(f['example_revision'])}")
             L += [f"- Uncertainty: {md(f.get('uncertainty') or '—')}", "- Human disposition: **pending**", ""]
+        if findings.get("verdicts"):
+            L += ["### Model verdicts per evidence group (verdict-first prompt)", "",
+                  "The model decided per group whether to leave the writing alone before writing any finding.", "",
+                  "| Packet | Evidence | Verdict | Model's reason |", "|---|---|---|---|"]
+            L += [f"| `{x['packet_id']}` | `{x['evidence_id']}` | {'leave alone' if x['verdict'] == 'leave_alone' else '**revise**'} "
+                  f"| {md(x['reason']).replace('|', '/')} |" for x in findings["verdicts"]]
+            L.append("")
         if findings.get("abstention_notes"):
             L += ["### Protected / intentional features and abstentions (model)", ""]
             L += [f"- `{a['packet_id']}`: {md(a['reason'])}" for a in findings["abstention_notes"]]

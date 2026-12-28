@@ -22,6 +22,7 @@ class RunState:
         self.delivered: list[dict] = []
         self.rejected: list[dict] = []
         self.abstentions: list[dict] = []
+        self.verdicts: list[dict] = []
         self.attempts: list[dict] = []
         self.packet_status: dict[str, str] = {p["packet_id"]: "pending" for p in plan["packets"]}
         self.duplicates = 0
@@ -46,6 +47,7 @@ class RunState:
             "anchors_repaired": sum(1 for f in self.delivered for a in f["anchors"] if a.get("repaired_from")),
             "duplicates_merged": self.duplicates, "abstentions": len(self.abstentions),
             "abstention_notes": self.abstentions, "malformed_abstentions": self.malformed_abstentions,
+            "verdicts": self.verdicts, "verdict_counts": dict(sorted(Counter(x["verdict"] for x in self.verdicts).items())),
             "stop_reason": self.stop_reason,
         }
 
@@ -105,6 +107,7 @@ def run_packets(plan: dict, adapter, model_info: dict, doc_blocks: dict, run_id:
                 st.attempts.append(rec)
                 st.rejected += v.rejected
                 st.abstentions += v.abstentions
+                st.verdicts += v.verdicts
                 st.malformed_abstentions += v.malformed_abstentions
                 st.duplicates += merge(st.delivered, v.accepted)
                 st.packet_status[p["packet_id"]] = "evaluated"

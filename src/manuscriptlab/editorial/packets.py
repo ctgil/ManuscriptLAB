@@ -138,6 +138,8 @@ class PacketBuilder:
                   "allowed_rules": rules, "evidence_ids": [e["evidence_id"] for e in ev],
                   "humanizer_excerpts": humanizer_excerpts(rules), "model_view": view,
                   "supplied_paragraphs": sorted(spans, key=self.pos.get), "supplied_spans": spans, "notes": notes}
+        if self.ec.get("prompt_variant", "standard") != "standard":  # standard packets stay byte-identical to earlier runs
+            packet["prompt_variant"] = self.ec["prompt_variant"]
         messages, schema = build_messages(packet, self.ec["max_findings_per_packet"])
         packet["prompt_bytes"] = len(canonical_json(messages).encode("utf-8"))
         packet["packet_sha256"] = sha256_text(canonical_json({k: v for k, v in packet.items() if k != "prompt_bytes"}))

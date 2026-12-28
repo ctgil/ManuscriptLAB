@@ -32,6 +32,7 @@ class ValidationResult:
     rejected: list[dict] = field(default_factory=list)  # {"reason":..., "finding": raw}
     abstentions: list[dict] = field(default_factory=list)
     malformed_abstentions: int = 0
+    verdicts: list[dict] = field(default_factory=list)
 
 
 def parse_envelope(raw: str, packet: dict, max_findings: int, max_bytes: int) -> dict:
@@ -52,11 +53,28 @@ def parse_envelope(raw: str, packet: dict, max_findings: int, max_bytes: int) ->
         raise EnvelopeError("findings/abstentions must be lists")
     if len(obj["findings"]) > max_findings:
         raise EnvelopeError(f"too many findings ({len(obj['findings'])} > {max_findings})")
+    if packet.get("prompt_variant") == "verdict-first":
+        vs = obj.get("verdicts")
+        if not isinstance(vs, list):
+            raise EnvelopeError("verdicts must be a list")
+        seen = []
+        for x in vs:
+            if not (isinstance(x, dict) and x.get("evidence_id") in packet["evidence_ids"]
+                    and x.get("verdict") in ("leave_alone", "revise") and isinstance(x.get("reason"), str) and x["reason"].strip()):
+                raise EnvelopeError("malformed verdict")
+            seen.append(x["evidence_id"])
+        if sorted(seen) != sorted(packet["evidence_ids"]):
+            raise EnvelopeError("verdicts must give exactly one verdict per packet evidence_id")
     return obj
 
 
+_ID_RE = re.compile(r"\b(?:S\d{4}-P\d{4}|S\d{4}|E-\d{6}|F-[0-9a-f]{16}|PK-\d{3}|X\d+)\b")
+
+
 def _numbers(text: str) -> set[str]:
-    """Numbers as written; thousands separators removed ("1,000" -> "1000")."""
+    """Numbers as written; thousands separators removed ("1,000" -> "1000"). Digits inside packet identifiers
+    (paragraph, section, evidence, finding, packet, excerpt IDs) are references, not numeric claims."""
+    text = _ID_RE.sub(" ", text)
     return {n.replace(",", "").rstrip(".") for n in re.findall(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", text)}
 
 
@@ -189,8 +207,16 @@ def normalize_finding(f: dict, packet: dict, run_id: str) -> dict:
 def validate_response(raw: str, packet: dict, doc_blocks: dict, run_id: str, max_findings: int, max_bytes: int) -> ValidationResult:
     obj = parse_envelope(raw, packet, max_findings, max_bytes)
     res = ValidationResult()
+    verdict = {x["evidence_id"]: x["verdict"] for x in obj.get("verdicts") or []}
+    for x in obj.get("verdicts") or []:
+        res.verdicts.append({"packet_id": packet["packet_id"], "evidence_id": x["evidence_id"], "verdict": x["verdict"],
+                             "reason": x["reason"].strip()[:MAX_TEXT]})
     for f in obj["findings"]:
-        reason = check_finding(f, packet, doc_blocks)
+        reason = None
+        if verdict and isinstance(f, dict) and isinstance(f.get("evidence_ids"), list):
+            if any(verdict.get(e) == "leave_alone" for e in f["evidence_ids"] if isinstance(e, str)):
+                reason = "finding contradicts the model's own leave_alone verdict"
+        reason = reason or check_finding(f, packet, doc_blocks)
         if reason:
             res.rejected.append({"packet_id": packet["packet_id"], "reason": reason, "finding": f})
         else:

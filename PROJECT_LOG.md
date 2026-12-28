@@ -132,6 +132,24 @@ Owner asked to pause detector work and test what the local models can distinguis
 
 Provisional scorecard (`runs/llm-test-scorecard.provisional.json`, Y/P/N on: problem real, understands context, actionable, preserves voice, leaves good writing alone): both models recognise the participle habit; neither reliably leaves good writing alone (both recommend changes on the owner-confirmed false-positive repetition cluster and on dialogue interruptions); each produced one example revision that changes meaning; gpt-oss noticed an exact phrase repeated across two late chapters but treated it as a tic rather than a possible callback. No recommendation scored Y on all five criteria. Owner scoring pending (Claude's earlier labels proved stricter than the owner's).
 
+### Editorial LLM test, part 2 (2026-12-28): owner scores, gemma3, verdict-first prompt
+**Owner scores** (`runs/llm-test-scorecard.owner.json`, 9 recommendations, 5 criteria). gpt-oss:20b: 1/5 recommendations met all five criteria (em dashes); problem judged real on 4/5 (not the sentence-length group); context/voice met only on em dashes; restraint Y 2, P 3. qwen3:30b: 4/4 met all five criteria. The owner's ticks differ from Claude's provisional scorecard on most items. Notes for the owner: the "client" cluster was labelled a false positive in iteration 1 and "problem real" here; qwen3's temporal example changes "before the ranch had paid her" to "after", which reverses a story fact.
+
+**gemma3:27b, standard prompt** (`runs/llm-test-gemma3-27b-001`): COMPLETE 5/5, 2 delivered / 15 rejected (8 quote mismatches; 7 paragraph IDs read as numbers, fixed by D47 → 9 accepted on re-validation). Slow (≈ 160 s for 5 packets vs ≈ 25–40 s).
+
+**Verdict-first prompt** (D48; `runs/llm-vf-{gpt-oss-20b,qwen3-30b,gemma3-27b}-001`, same five packets). Per-group outcome (finding delivered = revise) vs owner reference (revise all but the sentence-length group):
+
+| Run | participles | repeated word | sentence lengths | temporal | em dashes | agree |
+|---|---|---|---|---|---|---|
+| gpt-oss standard | revise | revise | revise | revise | revise | 4/5 |
+| qwen3 standard | revise | revise | leave | revise | revise | **5/5** |
+| gemma3 standard (re-validated) | revise | revise | revise | leave | revise | 3/5 |
+| gpt-oss verdict-first | leave | leave | leave | leave | leave | 1/5 |
+| qwen3 verdict-first | leave | leave | leave | leave | leave | 1/5 |
+| gemma3 verdict-first | leave* | revise | revise | revise | revise | 3/5 |
+
+\* gemma's verdict was revise; its finding was rejected (quote mismatch). Verdicts did not track the text: each model gave one answer to all five groups. Five groups and one run per cell is too small to rank models; qwen3 standard matched the owner on every group but its revisions were not checked for meaning by the validator. Offline suite **193 passed**.
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.

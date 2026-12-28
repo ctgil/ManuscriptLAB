@@ -57,5 +57,14 @@ class MockAdapter:
         out = self.script(view)
         if isinstance(out, Exception):
             raise out
+        if "verdicts" in schema.get("required", []):  # verdict-first variant: default every group to "revise"
+            try:
+                obj = json.loads(out)
+                if isinstance(obj, dict) and "verdicts" not in obj:
+                    obj["verdicts"] = [{"evidence_id": e["evidence_id"], "verdict": "revise", "reason": "SIMULATED"}
+                                       for e in view.get("evidence", [])]
+                    out = json.dumps(obj)
+            except json.JSONDecodeError:
+                pass
         return ChatResult(raw=out, prompt_tokens=None, eval_tokens=None, duration_s=0.0, done_reason="stop",
                           thinking_chars=0, simulated=True)

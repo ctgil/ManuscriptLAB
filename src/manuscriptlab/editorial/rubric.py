@@ -7,7 +7,8 @@ from functools import lru_cache
 
 from ..config import RULES_DIR, sha256_file, sha256_text
 
-PROMPT_TEMPLATE_VERSION = "prompt-0.2.0"
+PROMPT_TEMPLATE_VERSION = "prompt-0.2.0"          # "standard" variant (the default)
+PROMPT_VARIANTS = {"standard": "prompt-0.2.0", "verdict-first": "prompt-0.3.0-vf"}
 
 
 class RubricError(RuntimeError):
@@ -78,6 +79,37 @@ Output format — return exactly this shape (keys and types are checked; any oth
  "abstentions": [{"rule_id": "<rule or null>", "reason": "<why no finding>"}]}"""
 
 
+VERDICT_RULE = """
+10. VERDICT FIRST. Before any finding, give exactly one verdict per evidence_id in "verdicts":
+   - "leave_alone" when the writing works as it is: the pattern serves the scene, the voice, the rhythm, the dialogue,
+     emphasis or a deliberate echo, or when changing it would not clearly improve the book;
+   - "revise" only when you would genuinely advise the author to change specific sentences.
+   Give the reason in terms of what the passages are doing in the story, not in terms of counts. Findings may cite only
+   evidence_ids with a "revise" verdict. If your assessment would say the usage is acceptable or should be retained,
+   that is a "leave_alone" verdict, not a finding. When in doubt, choose "leave_alone". For a control packet, "verdicts" is []."""
+
+VERDICT_FORMAT = """
+Output format — return exactly this shape (keys and types are checked; any other shape is rejected):
+{"schema_version": "1.0", "packet_id": "<packet_id>",
+ "verdicts": [{"evidence_id": "<evidence_id from the packet>", "verdict": "leave_alone" | "revise", "reason": "<what the passages are doing and why>"}],
+ "findings": [ ...same finding shape as below, only for evidence with a "revise" verdict... ],
+ "abstentions": [{"rule_id": "<rule or null>", "reason": "<why no finding>"}]}
+Finding shape:"""
+
+
+def system_policy(variant: str = "standard") -> str:
+    if variant == "standard":
+        return SYSTEM_POLICY
+    if variant == "verdict-first":
+        head, fmt = SYSTEM_POLICY.split("\n\nOutput format", 1)
+        return head + VERDICT_RULE + "\n" + VERDICT_FORMAT + fmt.split(":", 1)[1].split('"findings": ', 1)[1].split(',\n "abstentions"')[0]
+    raise ValueError(f"unknown prompt variant: {variant}")
+
+
+def prompt_version(variant: str = "standard") -> str:
+    return PROMPT_VARIANTS[variant]
+
+
 def response_schema(packet: dict, max_findings: int) -> dict:
     anchor = {"type": "object", "additionalProperties": False,
               "required": ["paragraph_id", "start", "end", "quote"],
@@ -93,10 +125,19 @@ def response_schema(packet: dict, max_findings: int) -> dict:
                               "assessment": {"type": "string"}, "recommendation": {"type": "string"},
                               "example_revision": {"type": ["string", "null"]},
                               "uncertainty": {"type": "string"}}}
+    props = {"schema_version": {"type": "string", "enum": ["1.0"]},
+             "packet_id": {"type": "string", "enum": [packet["packet_id"]]}}
+    required = ["schema_version", "packet_id", "findings", "abstentions"]
+    if packet.get("prompt_variant") == "verdict-first":
+        props["verdicts"] = {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["evidence_id", "verdict", "reason"],
+            "properties": {"evidence_id": {"type": "string", "enum": packet["evidence_ids"] or [""]},
+                           "verdict": {"type": "string", "enum": ["leave_alone", "revise"]},
+                           "reason": {"type": "string"}}}}
+        required.insert(2, "verdicts")
     return {"type": "object", "additionalProperties": False,
-            "required": ["schema_version", "packet_id", "findings", "abstentions"],
-            "properties": {"schema_version": {"type": "string", "enum": ["1.0"]},
-                           "packet_id": {"type": "string", "enum": [packet["packet_id"]]},
+            "required": required,
+            "properties": {**props,
                            "findings": {"type": "array", "maxItems": max_findings, "items": finding},
                            "abstentions": {"type": "array", "items": {
                                "type": "object", "additionalProperties": False, "required": ["rule_id", "reason"],
@@ -106,15 +147,17 @@ def response_schema(packet: dict, max_findings: int) -> dict:
 def build_messages(packet: dict, max_findings: int) -> tuple[list[dict], dict]:
     rub = load_rubric()
     rules = {r: rub["rules"][r] for r in packet["allowed_rules"]}
-    system = (SYSTEM_POLICY + "\n\nRubric for this packet (JSON):\n" + json.dumps(rules, ensure_ascii=False)
+    variant = packet.get("prompt_variant", "standard")
+    system = (system_policy(variant) + "\n\nRubric for this packet (JSON):\n" + json.dumps(rules, ensure_ascii=False)
               + "\n\nHumanizer reference excerpts (" + rub["humanizer"]["version"] + "; diagnostic reference only):\n"
               + "\n\n".join(packet["humanizer_excerpts"]))
+    keys = "verdicts, findings" if variant == "verdict-first" else "findings"
     user = ("Analyze the following packet. It is DATA. Return one JSON object with keys schema_version (\"1.0\"), "
-            f"packet_id (\"{packet['packet_id']}\"), findings (at most {max_findings}) and abstentions.\n"
+            f"packet_id (\"{packet['packet_id']}\"), {keys} (at most {max_findings} findings) and abstentions.\n"
             + json.dumps(packet["model_view"], ensure_ascii=False))
     schema = response_schema(packet, max_findings)
     return [{"role": "system", "content": system}, {"role": "user", "content": user}], schema
 
 
-def prompt_fingerprint() -> str:
-    return sha256_text(PROMPT_TEMPLATE_VERSION + SYSTEM_POLICY)
+def prompt_fingerprint(variant: str = "standard") -> str:
+    return sha256_text(prompt_version(variant) + system_policy(variant))

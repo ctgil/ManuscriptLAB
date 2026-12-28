@@ -23,7 +23,7 @@ def _adapter(a, cfg):
 
 def execute_review(epub: Path, cfg: dict, out: Path, adapter, mode: str, plan_fn, scope_label_fn) -> int:
     from .editorial.ollama import ModelError, PolicyError, TransportError
-    from .editorial.rubric import PROMPT_TEMPLATE_VERSION, load_rubric, prompt_fingerprint
+    from .editorial.rubric import load_rubric, prompt_fingerprint, prompt_version
     from .editorial.runner import run_packets
     from .pipeline import base_manifest, diagnose, utcnow, write_diagnostic_artifacts
     from .reports import headings_by_section, render
@@ -61,7 +61,8 @@ def execute_review(epub: Path, cfg: dict, out: Path, adapter, mode: str, plan_fn
                                                                    json.dumps(p, ensure_ascii=False) if cfg["editorial"]["retain_packets"] else None))
     manifest = base_manifest(dx, cfg, mode, epub, started)
     manifest["editorial"] = {"adapter": adapter.name, "simulated": adapter.simulated, "model": model_info,
-                             "prompt_template": PROMPT_TEMPLATE_VERSION, "prompt_sha256": prompt_fingerprint(),
+                             "prompt_template": prompt_version(cfg["editorial"].get("prompt_variant", "standard")),
+                             "prompt_sha256": prompt_fingerprint(cfg["editorial"].get("prompt_variant", "standard")),
                              "rubric_version": rub["rubric_version"], "humanizer_sha256": rub["humanizer"]["sha256"],
                              "requested_options": {k: cfg["editorial"][k] for k in ("num_ctx", "max_output_tokens", "temperature", "seed",
                                                                                     "max_packets", "max_calls", "request_timeout_s",
@@ -150,6 +151,8 @@ def cmd_review(a) -> int:
     if a.max_packets <= cfg["editorial"]["control_packets"]:
         cfg["editorial"]["control_packets"] = 0 if a.max_packets == 1 else 1
     patterns = [x.strip() for x in a.patterns.split(",") if x.strip()] if a.patterns else None
+    if a.prompt_variant:
+        cfg["editorial"]["prompt_variant"] = a.prompt_variant
     if patterns and len(patterns) > a.max_packets:
         raise ValueError("--patterns lists more groups than --max-packets allows")
     adapter = _adapter(a, cfg)
@@ -249,6 +252,8 @@ def register(sub) -> None:
     r.add_argument("--max-packets", type=int, default=10)
     r.add_argument("--patterns", help="Comma-separated pattern IDs to send, in order, with no control packet "
                                       "(e.g. SYN02-VBG-TRAILING,LEXP-EM-DASH); for comparing models on fixed packets")
+    r.add_argument("--prompt-variant", choices=["standard", "verdict-first"],
+                   help="standard (prompt-0.2.0, default) or verdict-first (prompt-0.3.0-vf: leave_alone/revise per group first)")
     model_args(r)
     r.set_defaults(func=cmd_review)
     d = sub.add_parser("doctor", help="Check the local model endpoint; --smoke runs the synthetic live smoke")

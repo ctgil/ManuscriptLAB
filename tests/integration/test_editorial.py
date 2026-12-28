@@ -468,3 +468,71 @@ def test_plan_with_patterns_sends_exactly_those_groups_in_order(dx):
     assert got == promoted and all(p["kind"] == "evidence" for p in plan["packets"])
     with pytest.raises(ValueError, match="not found"):
         plan_packets(dx.doc, dx.evidence, load_config(), "RUN-P", 5, ["NO-SUCH-PATTERN"])
+
+
+def test_packet_identifiers_are_not_numeric_claims(plan, dx):
+    """gemma3 test run: findings citing a paragraph ID ("S0003-P0012") were rejected as unsupported number 0012."""
+    p = plan["packets"][0]
+    f = good(p)
+    pid = f["anchors"][0]["paragraph_id"]
+    f["assessment"] = f"In {pid} ({p['evidence_ids'][0]}) the pattern is visible."
+    assert val(p, env(p, [f]), dx).rejected == []
+    f["assessment"] = f"In {pid} it appears 4,321 times."
+    assert val(p, env(p, [f]), dx).rejected[0]["reason"] == "unsupported numeric claim: 4321"
+
+
+# ------------------------------------------------------------------------------------ verdict-first prompt variant
+@pytest.fixture(scope="module")
+def vf_plan(dx):
+    cfg = load_config()
+    cfg["editorial"]["prompt_variant"] = "verdict-first"
+    return plan_packets(dx.doc, dx.evidence, cfg, "RUN-T", 4)
+
+
+def vf_env(packet, findings, verdicts):
+    return json.dumps({"schema_version": "1.0", "packet_id": packet["packet_id"], "verdicts": verdicts,
+                       "findings": findings, "abstentions": []})
+
+
+def test_standard_packets_unchanged_and_variant_marked(plan, vf_plan):
+    assert all("prompt_variant" not in p for p in plan["packets"])
+    p = vf_plan["packets"][0]
+    assert p["prompt_variant"] == "verdict-first"
+    messages, schema = build_messages(p, 8)
+    assert "VERDICT FIRST" in messages[0]["content"] and "verdicts" in schema["required"]
+    assert schema["properties"]["verdicts"]["items"]["properties"]["evidence_id"]["enum"] == p["evidence_ids"]
+    assert "VERDICT FIRST" not in build_messages(plan["packets"][0], 8)[0][0]["content"]
+
+
+def test_verdict_revise_allows_finding_and_leave_alone_rejects_it(vf_plan, dx):
+    p = next(x for x in vf_plan["packets"] if x["kind"] == "evidence")
+    eid = p["evidence_ids"][0]
+    ok = val(p, vf_env(p, [good(p)], [{"evidence_id": eid, "verdict": "revise", "reason": "Clustered in one scene."}]), dx)
+    assert len(ok.accepted) == 1 and ok.verdicts[0]["verdict"] == "revise"
+    bad = val(p, vf_env(p, [good(p)], [{"evidence_id": eid, "verdict": "leave_alone", "reason": "Deliberate rhythm."}]), dx)
+    assert bad.accepted == [] and bad.rejected[0]["reason"] == "finding contradicts the model's own leave_alone verdict"
+    alone = val(p, vf_env(p, [], [{"evidence_id": eid, "verdict": "leave_alone", "reason": "Deliberate rhythm."}]), dx)
+    assert alone.rejected == [] and alone.verdicts[0]["reason"] == "Deliberate rhythm."
+
+
+def test_verdicts_missing_or_incomplete_is_envelope_error(vf_plan, dx):
+    p = next(x for x in vf_plan["packets"] if x["kind"] == "evidence")
+    with pytest.raises(EnvelopeError, match="verdicts must be a list"):
+        val(p, env(p, []), dx)
+    with pytest.raises(EnvelopeError, match="exactly one verdict"):
+        val(p, vf_env(p, [], []), dx)
+    with pytest.raises(EnvelopeError, match="malformed verdict"):
+        val(p, vf_env(p, [], [{"evidence_id": "E-999999", "verdict": "revise", "reason": "x"}]), dx)
+    c = next(x for x in vf_plan["packets"] if x["kind"] == "control")
+    assert val(c, vf_env(c, [], []), dx).verdicts == []
+
+
+def test_verdict_first_review_runs_end_to_end_with_mock(tmp_path):
+    out = tmp_path / "vf"
+    rc = main(["review", str(SYN), "--simulate", "--model", "gpt-oss:20b", "--max-packets", "3",
+               "--prompt-variant", "verdict-first", "--out", str(out)])
+    m = json.loads((out / "manifest.json").read_text())
+    assert rc == 0 and m["editorial"]["prompt_template"] == "prompt-0.3.0-vf"
+    f = json.loads((out / "findings.json").read_text())
+    assert f["verdict_counts"].get("revise", 0) >= 1
+    assert "Model verdicts per evidence group" in (out / "review.md").read_text()
