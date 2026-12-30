@@ -8,7 +8,7 @@ from functools import lru_cache
 from ..config import RULES_DIR, sha256_file, sha256_text
 
 PROMPT_TEMPLATE_VERSION = "prompt-0.2.0"          # "standard" variant (the default)
-PROMPT_VARIANTS = {"standard": "prompt-0.2.0", "verdict-first": "prompt-0.3.0-vf"}
+PROMPT_VARIANTS = {"standard": "prompt-0.2.0", "verdict-first": "prompt-0.3.0-vf", "keep-action": "prompt-0.2.1-ka"}
 
 
 class RubricError(RuntimeError):
@@ -79,6 +79,12 @@ Output format — return exactly this shape (keys and types are checked; any oth
  "abstentions": [{"rule_id": "<rule or null>", "reason": "<why no finding>"}]}"""
 
 
+# D53/D54: experimental "keep-action" variant. Every finding names an action; "keep" findings are reported as text the
+# model would leave alone. Not the default: in its first full run qwen3 marked 27 groups "keep" and dropped findings the
+# owner had scored as real.
+ACTION_RULE = """
+5a. Every finding names its "action" (from "allowed_actions" in the rubric). Use "keep" when you judge that specific text should stay as it is; a "keep" finding is shown to the author as text you would leave alone, not as a suggested change."""
+
 VERDICT_RULE = """
 10. VERDICT FIRST. Before any finding, give exactly one verdict per evidence_id in "verdicts":
    - "leave_alone" when the writing works as it is: the pattern serves the scene, the voice, the rhythm, the dialogue,
@@ -100,6 +106,11 @@ Finding shape:"""
 def system_policy(variant: str = "standard") -> str:
     if variant == "standard":
         return SYSTEM_POLICY
+    if variant == "keep-action":
+        policy = SYSTEM_POLICY.replace(" you may add an abstention explaining why.",
+                                       " you may add an abstention explaining why." + ACTION_RULE, 1)
+        return policy.replace('"severity": "low" | "medium" | "high", "assessment"',
+                              '"severity": "low" | "medium" | "high", "action": "<one of allowed_actions>", "assessment"', 1)
     if variant == "verdict-first":
         head, fmt = SYSTEM_POLICY.split("\n\nOutput format", 1)
         return head + VERDICT_RULE + "\n" + VERDICT_FORMAT + fmt.split(":", 1)[1].split('"findings": ', 1)[1].split(',\n "abstentions"')[0]
@@ -128,6 +139,9 @@ def response_schema(packet: dict, max_findings: int) -> dict:
     props = {"schema_version": {"type": "string", "enum": ["1.0"]},
              "packet_id": {"type": "string", "enum": [packet["packet_id"]]}}
     required = ["schema_version", "packet_id", "findings", "abstentions"]
+    if packet.get("prompt_variant") == "keep-action":
+        finding["required"].insert(4, "action")
+        finding["properties"]["action"] = {"type": "string", "enum": load_rubric()["allowed_actions"]}
     if packet.get("prompt_variant") == "verdict-first":
         props["verdicts"] = {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["evidence_id", "verdict", "reason"],
@@ -147,6 +161,8 @@ def response_schema(packet: dict, max_findings: int) -> dict:
 def build_messages(packet: dict, max_findings: int) -> tuple[list[dict], dict]:
     rub = load_rubric()
     rules = {r: rub["rules"][r] for r in packet["allowed_rules"]}
+    if packet.get("prompt_variant") == "keep-action":
+        rules["allowed_actions"] = rub["allowed_actions"]
     variant = packet.get("prompt_variant", "standard")
     system = (system_policy(variant) + "\n\nRubric for this packet (JSON):\n" + json.dumps(rules, ensure_ascii=False)
               + "\n\nHumanizer reference excerpts (" + rub["humanizer"]["version"] + "; diagnostic reference only):\n"

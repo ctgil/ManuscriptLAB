@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from ..config import canonical_json
 
 SEVERITIES = {"low", "medium", "high"}
+ACTIONS = {"keep", "vary", "cut", "condense", "clarify", "reorder", "split", "combine", "restore-specificity", "author-decision"}
 MAX_TEXT = 2000
 
 
@@ -33,6 +34,7 @@ class ValidationResult:
     abstentions: list[dict] = field(default_factory=list)
     malformed_abstentions: int = 0
     verdicts: list[dict] = field(default_factory=list)
+    kept: list[dict] = field(default_factory=list)  # reference-validated findings with action "keep" (D53)
 
 
 def parse_envelope(raw: str, packet: dict, max_findings: int, max_bytes: int) -> dict:
@@ -128,6 +130,8 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
         return "rule_id not allowed for packet"
     if f["severity"] not in SEVERITIES:
         return "unknown severity"
+    if "action" in f and f["action"] not in ACTIONS:
+        return "unknown action"
     for k in ("assessment", "recommendation"):
         if not f[k].strip() or len(f[k]) > MAX_TEXT:
             return f"empty or oversized {k}"
@@ -257,6 +261,7 @@ def normalize_finding(f: dict, packet: dict, run_id: str) -> dict:
             "packet_id": packet["packet_id"], "packet_kind": packet["kind"], "rule_id": f["rule_id"],
             "evidence_ids": sorted(f["evidence_ids"]), "anchors": anchors, "severity": f["severity"],
             "assessment": f["assessment"].strip(), "recommendation": f["recommendation"].strip(),
+            **({"action": f["action"]} if f.get("action") else {}),
             "example_revision": f.get("example_revision") or None, "uncertainty": (f.get("uncertainty") or "").strip() or None,
             "provenance": [packet["packet_id"]], "label": "model interpretation (validated references only)"}
 
@@ -281,7 +286,7 @@ def validate_response(raw: str, packet: dict, doc_blocks: dict, run_id: str, max
             flags = meaning_flags(nf["example_revision"], [(a["quote"], doc_blocks[a["paragraph_id"]].text) for a in nf["anchors"]])
             if flags:
                 nf["meaning_flags"] = flags
-            res.accepted.append(nf)
+            (res.kept if nf.get("action") == "keep" else res.accepted).append(nf)
     for a in obj.get("abstentions", []):
         if isinstance(a, dict) and isinstance(a.get("reason"), str) and a["reason"].strip():
             res.abstentions.append({"packet_id": packet["packet_id"], "rule_id": a.get("rule_id"), "reason": a["reason"].strip()[:MAX_TEXT]})

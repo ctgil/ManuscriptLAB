@@ -94,7 +94,8 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
               f"- Packets: {fs['packets_planned']} planned, {fs['packets_evaluated']} evaluated, {fs['packets_failed']} failed; "
               f"candidates not sent: {fs['candidates_not_sent']}.",
               f"- Findings: **{len(fs['delivered'])} delivered** (validated), {fs['rejected_count']} rejected by validation, "
-              f"{fs['duplicates_merged']} merged as duplicates, {fs['abstentions']} abstentions."]
+              f"{fs.get('kept_count', 0)} left alone by the model, {fs['duplicates_merged']} merged as duplicates, "
+              f"{fs['abstentions']} abstentions."]
     L.append("")
     L += _profile(metrics or {}, inv, headings)
     # ---------------- Scope and coverage
@@ -188,6 +189,15 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
                 for fl in f.get("meaning_flags") or []:
                     L.append(f"  - ⚠ Check meaning: {md(fl)} (the revision may change what happens, not just how it reads)")
             L += [f"- Uncertainty: {md(f.get('uncertainty') or '—')}", "- Human disposition: **pending**", ""]
+    if findings is not None and findings.get("kept"):
+        L += ["### Text the model would leave alone (action \"keep\"; quotes validated)", "",
+              "Not suggestions: the model judged these flagged passages work as written.", ""]
+        for f in findings["kept"]:
+            more = f" (+{len(f['anchors']) - 1} more)" if len(f["anchors"]) > 1 else ""
+            L.append(f"- `{f['anchors'][0]['paragraph_id']}` · {f['rule_id']} · {_quote(f['anchors'][0]['quote'])}{more}: "
+                     f"{md(f['assessment'])}")
+        L.append("")
+    if findings is not None:
         if findings.get("verdicts"):
             L += ["### Model verdicts per evidence group (verdict-first prompt)", "",
                   "The model decided per group whether to leave the writing alone before writing any finding.", "",

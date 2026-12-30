@@ -46,7 +46,7 @@ added in a private config override (`lexical.character_names`).
 **Per-record measurements:** `section_density` (occurrences per 1,000 eligible words per chapter; peaks ≥ 2× overall) and
 `local_clusters` (rolling windows of `clustering.sentence_window` sentences / `paragraph_window` paragraphs, ≥ `min_occurrences`).
 
-**Packets (prompt-0.2.0):** excerpts of complete sentences (matching sentence ± 1 adjacent sentence in the same section; short
+**Packets (prompt-0.2.0; the experimental keep-action variant prompt-0.2.1-ka adds a required finding `action`, D53–D54):** excerpts of complete sentences (matching sentence ± 1 adjacent sentence in the same section; short
 paragraphs ≤ 80 words whole), occurrences labelled `concentrated` / `possibly_intentional` / `typical`; anchors must lie inside
 `supplied_spans`.
 

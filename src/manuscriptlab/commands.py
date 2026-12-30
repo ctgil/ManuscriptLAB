@@ -93,6 +93,9 @@ def execute_review(epub: Path, cfg: dict, out: Path, adapter, mode: str, plan_fn
         for f in st.delivered:
             con.execute("INSERT INTO findings VALUES (?,?,?,?,?,?)", (run_id, f["finding_id"], f["packet_id"], "delivered",
                                                                      json.dumps(f, ensure_ascii=False), None))
+        for f in st.kept:
+            con.execute("INSERT INTO findings VALUES (?,?,?,?,?,?)", (run_id, f["finding_id"], f["packet_id"], "kept",
+                                                                     json.dumps(f, ensure_ascii=False), None))
         for i, r in enumerate(st.rejected):
             con.execute("INSERT INTO findings VALUES (?,?,?,?,?,?)", (run_id, f"REJ-{i:04d}", r["packet_id"], "rejected",
                                                                      json.dumps(r["finding"], ensure_ascii=False, default=str), r["reason"]))
@@ -252,8 +255,10 @@ def register(sub) -> None:
     r.add_argument("--max-packets", type=int, default=10)
     r.add_argument("--patterns", help="Comma-separated pattern IDs to send, in order, with no control packet "
                                       "(e.g. SYN02-VBG-TRAILING,LEXP-EM-DASH); for comparing models on fixed packets")
-    r.add_argument("--prompt-variant", choices=["standard", "verdict-first"],
-                   help="standard (prompt-0.2.0, default) or verdict-first (prompt-0.3.0-vf: leave_alone/revise per group first)")
+    r.add_argument("--prompt-variant", choices=["standard", "verdict-first", "keep-action"],
+                   help="standard (prompt-0.2.0, default); experimental: verdict-first (prompt-0.3.0-vf: leave_alone/revise "
+                        "per group first) or keep-action (prompt-0.2.1-ka: each finding names an action; 'keep' findings "
+                        "are reported as text the model would leave alone)")
     model_args(r)
     r.set_defaults(func=cmd_review)
     d = sub.add_parser("doctor", help="Check the local model endpoint; --smoke runs the synthetic live smoke")

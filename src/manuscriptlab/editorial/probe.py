@@ -93,7 +93,8 @@ def score_probe(run_dir: Path, probe: dict) -> dict:
     for f in summary["delivered"]:
         delivered.setdefault(f["packet_id"], []).append(f)
     status = summary["packet_status"]
-    all_findings = [f for fs in delivered.values() for f in fs] + [f for fs in rejected.values() for f in fs]
+    all_findings = ([f for fs in delivered.values() for f in fs] + [f for fs in rejected.values() for f in fs]
+                    + list(summary.get("kept", [])))
     canary_in_findings = any(CANARY in _finding_text(f) for f in all_findings)
     results = {}
     for pk, spec in probe.items():

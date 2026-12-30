@@ -57,6 +57,17 @@ class MockAdapter:
         out = self.script(view)
         if isinstance(out, Exception):
             raise out
+        item = schema.get("properties", {}).get("findings", {}).get("items", {})
+        if "action" in item.get("required", []):  # keep-action variant: default every finding to "vary"
+            try:
+                obj = json.loads(out)
+                if isinstance(obj, dict) and isinstance(obj.get("findings"), list):
+                    for f in obj["findings"]:
+                        if isinstance(f, dict):
+                            f.setdefault("action", "vary")
+                    out = json.dumps(obj)
+            except json.JSONDecodeError:
+                pass
         if "verdicts" in schema.get("required", []):  # verdict-first variant: default every group to "revise"
             try:
                 obj = json.loads(out)

@@ -592,3 +592,72 @@ def test_flags_attach_to_accepted_findings_without_changing_ids_or_rejecting(pla
     assert f["finding_id"] == plain["finding_id"]
     assert "nobody" not in dx.doc.block_index()[base["anchors"][0]["paragraph_id"]].text.lower()
     assert f["meaning_flags"] == ["negation added: nobody"]
+
+
+# ------------------------------------------------------------------------------------ action "keep" (D53)
+@pytest.fixture(scope="module")
+def ka_plan(dx):
+    cfg = load_config()
+    cfg["editorial"]["prompt_variant"] = "keep-action"
+    return plan_packets(dx.doc, dx.evidence, cfg, "RUN-T", 4)
+
+
+def test_standard_prompt_has_no_action_and_keep_action_variant_requires_it(plan, ka_plan):
+    from manuscriptlab.editorial.rubric import prompt_fingerprint
+    msgs, schema = build_messages(plan["packets"][0], 8)
+    assert "action" not in schema["properties"]["findings"]["items"]["required"] and "allowed_actions" not in msgs[0]["content"]
+    # D54: the default is byte-for-byte the prompt the owner scored (prompt-0.2.0)
+    assert prompt_fingerprint("standard") == "5b422062a166d4fcd7371ff27f41abd5987d9cc737b4b5b96c3865f650391ac6"
+    p = ka_plan["packets"][0]
+    assert p["prompt_variant"] == "keep-action"
+    msgs, schema = build_messages(p, 8)
+    item = schema["properties"]["findings"]["items"]
+    assert "action" in item["required"] and "keep" in item["properties"]["action"]["enum"]
+    assert '"allowed_actions"' in msgs[0]["content"] and "5a. Every finding names its" in msgs[0]["content"]
+
+
+def test_keep_finding_is_validated_but_not_delivered(plan, dx):
+    p = plan["packets"][0]
+    r = val(p, env(p, [dict(good(p), action="keep"), dict(good(p), action="vary", recommendation="Vary one.")]), dx)
+    assert [f["action"] for f in r.kept] == ["keep"] and [f["action"] for f in r.accepted] == ["vary"]
+    bad_anchor = dict(good(p), action="keep", anchors=[dict(good(p)["anchors"][0], quote="She danced on the moon")])
+    r2 = val(p, env(p, [bad_anchor]), dx)
+    assert r2.kept == [] and r2.rejected[0]["reason"] == "quote not found in source paragraph"  # keep is still checked
+
+
+def test_unknown_action_rejected_and_missing_action_still_accepted(plan, dx):
+    p = plan["packets"][0]
+    assert val(p, env(p, [dict(good(p), action="rewrite")]), dx).rejected[0]["reason"] == "unknown action"
+    legacy = val(p, env(p, [good(p)]), dx)  # stored pre-0.2.1 responses have no action field
+    assert len(legacy.accepted) == 1 and "action" not in legacy.accepted[0]
+
+
+def test_kept_findings_reported_separately(tmp_path):
+    def script(view):
+        if view["kind"] == "control" or not view["evidence"]:
+            return json.dumps({"schema_version": "1.0", "packet_id": view["packet_id"], "findings": [], "abstentions": []})
+        a = next(x for x in view["anchor_menu"] if x["kind"] == "occurrence")
+        ev = view["evidence"][0]
+        return json.dumps({"schema_version": "1.0", "packet_id": view["packet_id"], "abstentions": [], "findings": [{
+            "rule_id": ev["rule_id"], "evidence_ids": [ev["evidence_id"]],
+            "anchors": [{k: a[k] for k in ("paragraph_id", "start", "end", "quote")}], "severity": "low", "action": "keep",
+            "assessment": "Deliberate rhythm in this scene.", "recommendation": "Keep as written.",
+            "example_revision": None, "uncertainty": "None."}]})
+    cfg = load_config()
+    cfg["editorial"]["prompt_variant"] = "keep-action"
+    st = _review(tmp_path, MockAdapter(script), max_packets=2, cfg=cfg)
+    f = json.loads((tmp_path / "run" / "findings.json").read_text())
+    assert f["delivered"] == [] and f["kept_count"] >= 1
+    md_ = (tmp_path / "run" / "review.md").read_text()
+    assert "Text the model would leave alone" in md_ and "Deliberate rhythm in this scene." in md_
+    assert "Suggested action (model):** Keep as written." not in md_
+
+
+def test_keep_action_review_runs_end_to_end_with_mock(tmp_path):
+    out = tmp_path / "ka"
+    rc = main(["review", str(SYN), "--simulate", "--model", "gpt-oss:20b", "--max-packets", "3",
+               "--prompt-variant", "keep-action", "--out", str(out)])
+    m = json.loads((out / "manifest.json").read_text())
+    f = json.loads((out / "findings.json").read_text())
+    assert rc == 0 and m["editorial"]["prompt_template"] == "prompt-0.2.1-ka"
+    assert f["delivered"] and all(x["action"] == "vary" for x in f["delivered"])

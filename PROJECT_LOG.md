@@ -183,6 +183,13 @@ Cause: both LEX02 groups (filler, intensifiers) had 8 uses each across the book,
 
 Offline suite **210 passed**.
 
+### Keep-action experiment; default prompt restored (2026-12-30)
+Problem: the model sometimes writes "keep as is" advice as findings (3 of 19 in `qwen3-full-001`), so the report lists them as suggestions.
+
+Tried (D53): a required `action` field per finding; "keep" findings go to their own report section. Full run `runs/qwen3-full-002` (qwen3:30b, 16 packets, prompt-0.2.1): 7 delivered, 27 kept, 5 rejected, 22 abstentions, 4 anchors corrected. The report separation worked. Coverage collapsed, though: of six problems the owner had scored as real (outside the filler-word groups), three were still delivered. Two were marked "keep" (the repeated common noun, the filter verbs) and one became an abstention. The meaning-word check (D49) flagged the same before→after rewrite again, this time live in the report.
+
+Decision (D54, owner): restore prompt-0.2.0 as the default; keep-action stays as `--prompt-variant keep-action` for experiments. The default fingerprint was verified byte-identical to the scored runs. Offline suite **215 passed**; live tests **2 passed**.
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.
