@@ -143,9 +143,12 @@
       "pronoun_opener": 0.3,
       "article_opener": 0.4,
       "name_opener": 0.3,
-      "sequential_actions": 0.5
+      "sequential_actions": 0.5,
+      "sparse_scattered": 0.3
     },
-    "select_downweighted": false
+    "select_downweighted": false,
+    "sparse_rules": ["LEX02"],
+    "sparse_max_rate": 0.5
   },
   "editorial": {
     "endpoint": "http://127.0.0.1:11434",

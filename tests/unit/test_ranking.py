@@ -61,3 +61,41 @@ def test_downweighted_records_not_selected_unless_configured(make_corpus):
     cfg["ranking"]["select_downweighted"] = True
     recs2 = build_evidence("RUN-T", doc, corpus, [m.analyze(corpus, cfg) for m in (lexical, syntax, style)], cfg)
     assert next(r for r in recs2 if r["pattern_id"] == "SYN04-OPENER-BURST:she")["selected"]
+
+
+# --------------------------------------------------------------- D51 sparse, scattered filler/intensifiers
+def _lex02(recs, pattern="LEXP-INTENSIFIER"):
+    return next(r for r in recs if r["pattern_id"] == pattern)
+
+
+def test_sparse_scattered_intensifiers_stay_listed_but_take_no_review_slot(make_corpus):
+    # three single uses, each in its own chapter of ~2,800 words: far below 0.5 per 1,000 and never bunched
+    pad = [FILL] * 200
+    chapters = [[*pad[:100], "It was a very cold night.", *pad[100:]],
+                [*pad[:100], "The barn was really quiet.", *pad[100:]],
+                [*pad[:100], "The water was extremely clear.", *pad[100:]]]
+    _, _, recs = _records(make_corpus, chapters)
+    r = _lex02(recs)
+    assert r["occurrence_total"] == 3 and r["promoted"]
+    assert r["section_density"]["overall"] < 0.5
+    assert r["rank_adjustment"] == {"category": "sparse_scattered", "weight": 0.3}
+    assert not r["selected"]
+
+
+def test_clustered_intensifiers_are_still_selected(make_corpus):
+    ch = ["It was a very cold night.", "The barn was really quiet.", "The water was extremely clear.", *[FILL] * 200]
+    _, _, recs = _records(make_corpus, [ch])
+    r = _lex02(recs)
+    assert r["local_clusters"]["sentence_window"]["clusters"] >= 1
+    assert r["rank_adjustment"] is None and r["selected"]
+
+
+def test_sparse_rule_applies_only_to_configured_rules(make_corpus):
+    pad = [FILL] * 200
+    chapters = [[*pad[:100], "It was a very cold night.", *pad[100:]],
+                [*pad[:100], "The barn was really quiet.", *pad[100:]],
+                [*pad[:100], "The water was extremely clear.", *pad[100:]]]
+    doc, corpus, cfg = make_corpus(chapters)
+    cfg["ranking"]["sparse_rules"] = []
+    recs = build_evidence("RUN-T", doc, corpus, [m.analyze(corpus, cfg) for m in (lexical, syntax, style)], cfg)
+    assert _lex02(recs)["rank_adjustment"] is None and _lex02(recs)["selected"]

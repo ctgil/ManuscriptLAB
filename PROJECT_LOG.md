@@ -175,6 +175,14 @@ Observations: the model sometimes emits "keep" recommendations as findings inste
 
 Offline suite **207 passed**.
 
+### Reining in filler-word cuts (2026-12-30)
+Cause: both LEX02 groups (filler, intensifiers) had 8 uses each across the book, 0.12 per 1,000 words, with no local clusters, but were still selected. The model then treated each isolated word as a cut.
+
+- **D51** (deterministic): habit-type rules that are rare and never bunched get rank category `sparse_scattered`. They stay promoted and listed but take no review slot. Private manuscript: 17 → 15 selected, both LEX02 groups dropped; all 1,163 promoted records kept. Evaluation suite identical to eval-002 (`runs/eval-003`).
+- **D52** (rubric 0.2.0): tighter LEX02 wording for when such a group is sent (dense use, or control packets). Re-test with both groups forced through `--patterns`: disagreements with the owner's scores went from 6 of 9 to 3 of 8. This is not independent evidence, because the wording was written after reading those scores.
+
+Offline suite **210 passed**.
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.

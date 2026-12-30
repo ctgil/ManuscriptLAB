@@ -98,6 +98,15 @@ def _sample(n: int, k: int) -> list[int]:
     return sorted({round(i * (n - 1) / (k - 1)) for i in range(k)})
 
 
+def _sparse(rule_id: str, dens: dict | None, lc: dict | None, rk: dict) -> bool:
+    """True when a habit-type rule (ranking.sparse_rules) fires below ranking.sparse_max_rate per 1,000 eligible
+    words AND has no sentence- or paragraph-window cluster: isolated single uses, not a pattern."""
+    sp = rk.get("sparse_rules") or []
+    if rule_id not in sp or not dens or not lc:
+        return False
+    return dens["overall"] < rk.get("sparse_max_rate", 0.0) and all(v["clusters"] == 0 for v in lc.values())
+
+
 def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[AnalyzerResult], cfg: dict) -> list[dict]:
     rk = cfg["ranking"]
     w = rk["weights"]
@@ -124,6 +133,10 @@ def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[Ana
                  **({"group": hits[i].group} if hits[i].group is not None else {})} for i in idx]
         score = None
         cat = d.extra.get("rank_category")
+        dens = _densities(hits, sec_of, corpus)
+        lc = _local_clusters(hits, sent_pos, corpus, cl) if hits else None
+        if not cat and _sparse(d.rule_id, dens, lc, rk):
+            cat = "sparse_scattered"  # D51: rare and never bunched; a habit-type rule has no habit to report
         weight = cw.get(cat, 1.0) if cat else 1.0
         if d.promoted and hits:
             score = round(weight * (w["count"] * math.log2(1 + count) + w["section_spread"] * (len(affected) / max(1, eligible_sections))
@@ -143,8 +156,8 @@ def build_evidence(run_id: str, doc: Document, corpus: Corpus, results: list[Ana
             "promoted": bool(d.promoted and hits), "rank_score": score, "rank": None, "selected": False,
             "specificity": d.specificity, "notes": d.notes, "extra": d.extra,
             "rank_adjustment": {"category": cat, "weight": weight} if cat else None,
-            "section_density": _densities(hits, sec_of, corpus),
-            "local_clusters": _local_clusters(hits, sent_pos, corpus, cl) if hits else None,
+            "section_density": dens,
+            "local_clusters": lc,
             "_hits": [{"paragraph_id": h.paragraph_id, "sentence_id": h.sentence_id, "start": h.start, "end": h.end,
                        **({"group": h.group} if h.group is not None else {})} for h in hits],
         })

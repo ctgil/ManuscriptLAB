@@ -39,7 +39,7 @@ Pinned `rules/humanizer/SKILL.md` (v2.5.1 Hermes port of blader/humanizer, SHA-2
 **Ranking categories** (`rules/lexical_categories.json`, `ranking.category_weights`): ordinary phrases are ranked down, never deleted.
 `dialogue_tag` (speech verb + pronoun/name, ×0.3), `character_name` (×0.3), `grammatical_common` (content words only light verbs,
 relational nouns or light adverbs, ×0.35), `story_term` (1–2 noun content words, or a configured `lexical.story_terms` entry, ×0.5),
-`pronoun_opener` ×0.3, `article_opener` ×0.4, `name_opener` ×0.3, `sequential_actions` ×0.5. With `ranking.select_downweighted: false`
+`pronoun_opener` ×0.3, `article_opener` ×0.4, `name_opener` ×0.3, `sequential_actions` ×0.5, `sparse_scattered` ×0.3 (a rule in `ranking.sparse_rules`, default LEX02, below `ranking.sparse_max_rate` 0.5 per 1,000 words with no local cluster; D51). With `ranking.select_downweighted: false`
 (default) down-ranked records stay promoted and listed but do not take per-rule review slots. Names the tagger misses can be
 added in a private config override (`lexical.character_names`).
 

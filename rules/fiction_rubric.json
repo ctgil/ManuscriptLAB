@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "rubric_version": "0.1.0",
+  "rubric_version": "0.2.0",
   "severity": {
     "low": "minor style preference",
     "medium": "material recurring readability or voice issue",
@@ -30,7 +30,7 @@
   },
   "rules": {
     "LEX01": {"name": "Repeated distinctive phrase", "scope": "manuscript", "question": "Is this recurring phrase distracting to a reader in context, or does it function as a motif, name, essential term or deliberate callback?", "exclusions": "Motifs, names, essential terminology, recurring dialogue conventions and deliberate callbacks are not problems.", "actions": ["keep", "vary", "cut", "author-decision"]},
-    "LEX02": {"name": "Generic filler or intensifiers", "scope": "sentence", "question": "Is the filler or intensifier redundant in this exact context?", "exclusions": "Preserve character idiolect and dialogue voice.", "actions": ["keep", "cut", "restore-specificity"]},
+    "LEX02": {"name": "Generic filler or intensifiers", "scope": "sentence", "question": "Is the filler or intensifier empty in this exact sentence, and is it part of a habit (several close together or a high rate) rather than a single use?", "exclusions": "Preserve character idiolect and a speaker's deliberate emphasis in dialogue. Keep a word that carries meaning, for example 'actually' or 'really' contrasting what seemed with what was, or what was said with what was meant. Before recommending a cut, say in the assessment what the word does in that sentence. A single scattered use is rarely worth a finding: prefer an abstention.", "actions": ["keep", "cut", "restore-specificity"]},
     "LEX03": {"name": "Limited vocabulary variation", "scope": "section", "question": "Descriptive cue only.", "exclusions": "Never force synonyms or unnatural diction.", "actions": ["keep", "author-decision"]},
     "SYN01": {"name": "Repeated temporal openings", "scope": "manuscript", "question": "Do these clause-initial temporal subordinate clauses (Before/After/When/While...) form habitual scaffolding that flattens rhythm, especially where clustered, or do they mark a genuine sequence?", "exclusions": "Real temporal sequence and isolated uses are fine; focus on clustering.", "actions": ["keep", "vary", "reorder", "combine", "author-decision"]},
     "SYN02": {"name": "Repeated participial scaffolding", "scope": "manuscript", "question": "Is the repeated participial phrase rhythm excessive or does it blur the order of actions?", "exclusions": "Do not delete all subordinate detail; some participial phrases are efficient.", "actions": ["keep", "vary", "split", "reorder"]},
