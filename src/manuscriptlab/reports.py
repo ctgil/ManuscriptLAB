@@ -185,6 +185,8 @@ def render(manifest: dict, evidence: list[dict], findings: dict | None, headings
                   f"- **Suggested action (model):** {md(f['recommendation'])}"]
             if f.get("example_revision"):
                 L.append(f"- Illustrative minimal revision (optional, not applied): {md(f['example_revision'])}")
+                for fl in f.get("meaning_flags") or []:
+                    L.append(f"  - ⚠ Check meaning: {md(fl)} (the revision may change what happens, not just how it reads)")
             L += [f"- Uncertainty: {md(f.get('uncertainty') or '—')}", "- Human disposition: **pending**", ""]
         if findings.get("verdicts"):
             L += ["### Model verdicts per evidence group (verdict-first prompt)", "",

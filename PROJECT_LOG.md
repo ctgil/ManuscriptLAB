@@ -116,7 +116,7 @@ Re-validating the stored raw responses with the final validator (no new inferenc
 
 **Provisional reading of the 17 selected candidates:** 4 worth an author's review (local echo clusters, the ×17 action phrase, monotony runs, trailing VBG), 3 uncertain, 10 not (baseline: 2/19). Of the next 25 by rank, 8 worth a look (baseline 1/25). Still noisy: setting/object phrases outside the noun-only story_term rule (preposition + article phrases, verb + prop phrases), and an animal's name not tagged as PROPN (add such names to `lexical.character_names` in a private override). SYN05 and ED01 packets remain false positives, which is a model/rubric problem not a detector one.
 
-**Owner assessment (2026-12-27, `runs/labels-rev-002.owner.json`, `runs/compare-iter1-owner.json`):** revised findings **6/8 useful**, 1/8 false positive, 1/8 real issue with weak advice. By rule: useful SYN02 trailing participles, SYN03 lists, SYN05 filter verbs, STY02 em dashes, SYN01 temporal openers, LEX01 family; weak advice ED01 similes; false positive LEX01 local echo. Claude's provisional labels (2/8) disagreed on 4 findings (SYN03, SYN05, STY02, SYN01), all judged useful by the owner, so the provisional labels were too strict. The baseline's 3 findings have provisional labels only, so baseline vs revised usefulness is not a like-for-like human comparison. Local echo was the one owner-confirmed false positive.
+**Owner assessment (2026-12-27, `runs/labels-rev-002.owner.json`, `runs/compare-iter1-owner.json`):** revised findings **6/8 useful**, 1/8 false positive, 1/8 real issue with weak advice. By rule: useful SYN02 trailing participles, SYN03 lists, SYN05 filter verbs, STY02 em dashes, SYN01 temporal openers, LEX01 family; weak advice ED01 similes; false positive LEX01 local echo. Claude's provisional labels (2/8) disagreed on 4 findings (SYN03, SYN05, STY02, SYN01), all judged useful by the owner, so the provisional labels were too strict. The baseline's 3 findings have provisional labels only, so baseline vs revised usefulness is not a like-for-like human comparison. Local echo was the one owner-confirmed false positive. *Correction 2026-12-30 (D50): the owner says that FP mark was a mistake; the cluster is a real issue, so the revised result is 7/8 useful, 0 false positives.*
 
 **Not changed:** no manuscript modified, no cloud inference, no Hermes, no deferred modules. Labels: `runs/labels-*.provisional.json` (Claude-provisional, D46); `runs/labels-rev-002.owner-template.json` for the owner.
 
@@ -133,7 +133,7 @@ Owner asked to pause detector work and test what the local models can distinguis
 Provisional scorecard (`runs/llm-test-scorecard.provisional.json`, Y/P/N on: problem real, understands context, actionable, preserves voice, leaves good writing alone): both models recognise the participle habit; neither reliably leaves good writing alone (both recommend changes on the owner-confirmed false-positive repetition cluster and on dialogue interruptions); each produced one example revision that changes meaning; gpt-oss noticed an exact phrase repeated across two late chapters but treated it as a tic rather than a possible callback. No recommendation scored Y on all five criteria. Owner scoring pending (Claude's earlier labels proved stricter than the owner's).
 
 ### Editorial LLM test, part 2 (2026-12-28): owner scores, gemma3, verdict-first prompt
-**Owner scores** (`runs/llm-test-scorecard.owner.json`, 9 recommendations, 5 criteria). gpt-oss:20b: 1/5 recommendations met all five criteria (em dashes); problem judged real on 4/5 (not the sentence-length group); context/voice met only on em dashes; restraint Y 2, P 3. qwen3:30b: 4/4 met all five criteria. The owner's ticks differ from Claude's provisional scorecard on most items. Notes for the owner: the "client" cluster was labelled a false positive in iteration 1 and "problem real" here; qwen3's temporal example changes "before the ranch had paid her" to "after", which reverses a story fact.
+**Owner scores** (`runs/llm-test-scorecard.owner.json`, 9 recommendations, 5 criteria). gpt-oss:20b: 1/5 recommendations met all five criteria (em dashes); problem judged real on 4/5 (not the sentence-length group); context/voice met only on em dashes; restraint Y 2, P 3. qwen3:30b: 4/4 met all five criteria. The owner's ticks differ from Claude's provisional scorecard on most items. Notes for the owner: the "client" cluster was labelled a false positive in iteration 1 and "problem real" here; qwen3's temporal example changes a "before …" clause to "after …", which reverses a story fact.
 
 **gemma3:27b, standard prompt** (`runs/llm-test-gemma3-27b-001`): COMPLETE 5/5, 2 delivered / 15 rejected (8 quote mismatches; 7 paragraph IDs read as numbers, fixed by D47 → 9 accepted on re-validation). Slow (≈ 160 s for 5 packets vs ≈ 25–40 s).
 
@@ -149,6 +149,31 @@ Provisional scorecard (`runs/llm-test-scorecard.provisional.json`, Y/P/N on: pro
 | gemma3 verdict-first | leave* | revise | revise | revise | revise | 3/5 |
 
 \* gemma's verdict was revise; its finding was rejected (quote mismatch). Verdicts did not track the text: each model gave one answer to all five groups. Five groups and one run per cell is too small to rank models; qwen3 standard matched the owner on every group but its revisions were not checked for meaning by the validator. Offline suite **193 passed**.
+
+### qwen3:30b on all selected candidates; meaning-word check (2026-12-30)
+**Run** `runs/qwen3-full-001`: qwen3:30b, standard prompt (prompt-0.2.0), `--max-packets 17`. COMPLETE 17/17 packets, 19 delivered, 8 rejected (6 quote/offset mismatches, 1 quote not found, 1 unsupported number), 4 anchors offset-corrected (D37), 19 group-level abstentions. Findings came from 10 of 17 packets.
+
+**Owner scores** (`runs/qwen3-full-001-scorecard.owner.json`, same five criteria as the LLM test):
+
+| | count |
+|---|---|
+| Revise findings meeting all five criteria | **9 / 16** |
+| "Keep" findings (model recommends leaving the text as is), restraint judged right | 3 / 3 |
+| Problem real | 10 / 19 |
+| Understands context | 18 / 19 |
+| Actionable | 19 / 19 |
+| Preserves voice | 14 / 19 |
+| Leaves good writing alone | Y 16, P 2, N 1 |
+
+Met all five: a repeated common noun, filter verbs, dialogue em dashes, "When…" openers, a repeated phrase in narration, trailing before/until clauses, and three of nine intensifier cuts. Misses cluster in LEX02 filler/intensifier cuts: 6 of 9 were not judged a real problem, two "actually" cuts remove meaning, and one intensifier cut in dialogue was judged damaging, because it is the speaker's emphasis. Also missed: one list rewrite (SYN03) and one participle example (voice).
+
+Observations: the model sometimes emits "keep" recommendations as findings instead of abstentions; they are shown as findings in the report. The trailing-clause example changes one of two identical lines (Ch. 26 and Ch. 30) that may be a deliberate echo; the owner scored it as meeting all criteria.
+
+**Meaning-word check (D49).** Flags (never rejects) closed-class swaps and negation changes in example revisions. A first version compared against all anchored paragraphs together and missed the known before→after swap; a second raised false alarms on one-word and dash anchors. On the stored runs the final version flags only the known swap (41 delivered findings, 6 runs). `qwen3-full-001` started before the check existed, so its `review.md` has no flags; re-checking its findings gives none.
+
+**Label correction (D50).** The owner says the iteration-1 false-positive mark on the "client" cluster was a mistake; iteration 1 is now 7/8 useful, 0 false positives.
+
+Offline suite **207 passed**.
 
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.

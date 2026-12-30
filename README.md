@@ -59,7 +59,7 @@ Prints numbers only (candidate counts, coverage retained, prompt size, latency, 
 | Implemented (iteration 1) | Pattern families, rank categories, SYN01/02/03 sub-families, local echo, per-chapter densities, complete-sentence packets with representative examples (prompt-0.2.0), prose profile, `compare` (see `PROJECT_LOG.md`, D38–D46) |
 | Tested offline | 187 tests pass (`uv run pytest -q`); includes a fake local Ollama server, mock adapter (SIMULATED) |
 | Live verified | Synthetic only. Smoke: gpt-oss:20b (`f38aa0c5…`) and qwen3:30b (`ad815644…`) each 4/4 packets, 2 delivered, 0 rejected. Injection probe: both PASS under the current scorer (criteria partly revised after seeing results; see DECISIONS D35–D36). Owner's manuscript: diagnose and two 10-packet gpt-oss reviews (baseline and iteration 1), run locally; results in `PROJECT_LOG.md`. |
-| Owner-approved | **No.** Owner judged iteration-1 findings 6/8 useful, 1/8 false positive (baseline labels are provisional only). M3 still pending. |
+| Owner-approved | **No.** Owner judged iteration-1 findings 7/8 useful, 0 false positives (one label corrected 2026-12-30, D50) (baseline labels are provisional only). M3 still pending. |
 
 ## Known limitations
 - English fiction EPUB 2/3 with XHTML spine only; no PDF/DOCX; images ignored; `quote_style` single not implemented.

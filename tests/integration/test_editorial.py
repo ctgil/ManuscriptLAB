@@ -536,3 +536,59 @@ def test_verdict_first_review_runs_end_to_end_with_mock(tmp_path):
     f = json.loads((out / "findings.json").read_text())
     assert f["verdict_counts"].get("revise", 0) >= 1
     assert "Model verdicts per evidence group" in (out / "review.md").read_text()
+
+
+# ------------------------------------------------------------------------------------ meaning flags (D49)
+from manuscriptlab.editorial.validate import meaning_flags  # noqa: E402
+
+
+def _q(*quotes):  # anchors whose quote is the whole paragraph
+    return [(q, q) for q in quotes]
+
+
+@pytest.mark.parametrize("example,anchors,expect", [
+    ("She left after the call ended.", _q("She left before the call ended."), ["temporal order word changed: before -> after"]),
+    ("He never answered.", _q("He answered."), ["negation added: never"]),
+    ("She did answer.", _q("She didn't answer."), ["negation dropped: not"]),
+    ("All of them stayed.", _q("Some of them stayed."), ["quantity word changed: some -> all"]),
+    ("He always lied.", _q("He sometimes lied."), ["frequency word changed: sometimes -> always"]),
+    # regression: an "after" in ANOTHER anchored passage must not hide the swap in the one being rewritten
+    ("He had mended the boat in May, after the harbour had paid him a penny.",
+     _q("She came back after the storm.", "He had mended the boat in May, before the harbour had paid him a penny."),
+     ["temporal order word changed: before -> after"]),
+])
+def test_meaning_swaps_are_flagged(example, anchors, expect):
+    assert meaning_flags(example, anchors) == expect
+
+
+@pytest.mark.parametrize("example,anchors", [
+    (None, _q("She left before dawn.")),
+    ("She left before sunrise, quietly.", _q("She left before dawn.")),  # style-only rewrite
+    ("She couldn't sleep, so she left.", _q("She couldn't sleep. She left.")),
+    ("She waited until the lights went out.", _q("Until the lights went out, she waited.", "He never came.")),
+    # fragment anchor (one word / a dash): the negation was already in the paragraph
+    ("A patron who wrote NO PIGEONS was a patron who had thought ahead.",
+     [("visitor", "A visitor who wrote NO PIGEONS was a visitor who had thought ahead.")]),
+    ('"No, the parcel goes to the side door, not Barnaby."',
+     [("\u2014", '"\u2014no, the parcel goes to the side door, not\u2014 Barnaby."')]),
+    # partial rewrite that leaves the rest of the sentence (and its "without") untouched
+    ("Replace 'before the harbour had paid him' with 'before he was paid'.",
+     _q("He started in May, before the harbour had paid him a penny, and kept at it all summer without telling anyone.")),
+])
+def test_style_only_rewrites_are_not_flagged(example, anchors):
+    assert meaning_flags(example, anchors) == []
+
+
+def test_flags_attach_to_accepted_findings_without_changing_ids_or_rejecting(plan, dx):
+    p = plan["packets"][0]
+    base = good(p)
+    quote = base["anchors"][0]["quote"]
+    plain = val(p, env(p, [base]), dx).accepted[0]
+    swapped = dict(base, example_revision=quote + " Nobody noticed.")
+    r = val(p, env(p, [swapped]), dx)
+    assert r.rejected == [] and len(r.accepted) == 1
+    f = r.accepted[0]
+    assert "meaning_flags" not in plain
+    assert f["finding_id"] == plain["finding_id"]
+    assert "nobody" not in dx.doc.block_index()[base["anchors"][0]["paragraph_id"]].text.lower()
+    assert f["meaning_flags"] == ["negation added: nobody"]

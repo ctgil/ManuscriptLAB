@@ -189,6 +189,63 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
     return None
 
 
+# Meaning-word check (D49): flags, never rejects or repairs. An example revision that swaps a word for
+# another of the same small closed class (before->after) or adds/drops a negation can silently reverse a
+# story fact while reading as a pure style fix. The owner decides; the flag only points at the swap.
+MEANING_CLASSES = {
+    "temporal order": {"before", "after", "until", "till", "since", "once", "while", "when", "then", "already", "yet", "still"},
+    "quantity": {"all", "every", "each", "some", "any", "none", "most", "few", "many", "both", "either", "neither"},
+    "frequency": {"always", "never", "often", "sometimes", "rarely", "seldom", "usually", "ever"},
+    "modality": {"can", "could", "may", "might", "must", "should", "would", "will", "shall"},
+}
+NEGATORS = {"not", "no", "never", "nobody", "nothing", "none", "nowhere", "neither", "nor", "without", "cannot"}
+_WORD_RE = re.compile(r"[a-z]+(?:'[a-z]+)?")
+
+
+def _words(text: str) -> list[str]:
+    out = []
+    for w in _WORD_RE.findall(text.lower().replace("\u2019", "'")):
+        if w.endswith("n't"):
+            out.append("not")
+            w = w[:-3]
+            w = {"ca": "can", "wo": "will", "sha": "shall"}.get(w, w)
+        if w:
+            out.append(w)
+    return out
+
+
+def meaning_flags(example: str | None, anchors: list[tuple[str, str]]) -> list[str]:
+    """Flag closed-class swaps and negation changes between an example revision and the passage it rewrites.
+
+    anchors: (quote, paragraph text) per anchor. A quote much shorter than the revision (a fragment such as
+    one word or a dash) is replaced by its paragraph. The original is the candidate containing most of the
+    revision's words; comparing against all anchors at once hid a real before->after swap behind an "after"
+    in another passage. Dropped words are flagged only when the revision covers most of the original, so a
+    partial rewrite is not accused of deleting what it never touched."""
+    if not example or not anchors:
+        return []
+    ex = set(_words(example))
+    if not ex:
+        return []
+    cands = []
+    for quote, para in anchors:
+        q = set(_words(quote))
+        cands.append(q if len(q) >= 0.5 * len(ex) else set(_words(para)) | q)
+    orig = max(cands, key=lambda c: (len(ex & c) / len(ex), -len(c)))
+    covers = len(ex & orig) / (len(orig) or 1) >= 0.6
+    flags = []
+    for name, cls in MEANING_CLASSES.items():
+        new = sorted((ex & cls) - orig)
+        gone = sorted((orig & cls) - ex)
+        if new and gone and covers:
+            flags.append(f"{name} word changed: {'/'.join(gone)} -> {'/'.join(new)}")
+    if neg_new := sorted((ex & NEGATORS) - orig):
+        flags.append(f"negation added: {'/'.join(neg_new)}")
+    if covers and (orig & NEGATORS) and not (ex & NEGATORS):
+        flags.append(f"negation dropped: {'/'.join(sorted(orig & NEGATORS))}")
+    return flags
+
+
 def normalize_finding(f: dict, packet: dict, run_id: str) -> dict:
     anchors = [{"paragraph_id": a["paragraph_id"], "start": a["start"], "end": a["end"], "quote": a["quote"],
                 **({"repaired_from": a["repaired_from"]} if "repaired_from" in a else {})} for a in f["anchors"]]
@@ -220,7 +277,11 @@ def validate_response(raw: str, packet: dict, doc_blocks: dict, run_id: str, max
         if reason:
             res.rejected.append({"packet_id": packet["packet_id"], "reason": reason, "finding": f})
         else:
-            res.accepted.append(normalize_finding(f, packet, run_id))
+            nf = normalize_finding(f, packet, run_id)
+            flags = meaning_flags(nf["example_revision"], [(a["quote"], doc_blocks[a["paragraph_id"]].text) for a in nf["anchors"]])
+            if flags:
+                nf["meaning_flags"] = flags
+            res.accepted.append(nf)
     for a in obj.get("abstentions", []):
         if isinstance(a, dict) and isinstance(a.get("reason"), str) and a["reason"].strip():
             res.abstentions.append({"packet_id": packet["packet_id"], "rule_id": a.get("rule_id"), "reason": a["reason"].strip()[:MAX_TEXT]})
