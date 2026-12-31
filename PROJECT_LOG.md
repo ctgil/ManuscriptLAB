@@ -190,6 +190,19 @@ Tried (D53): a required `action` field per finding; "keep" findings go to their 
 
 Decision (D54, owner): restore prompt-0.2.0 as the default; keep-action stays as `--prompt-variant keep-action` for experiments. The default fingerprint was verified byte-identical to the scored runs. Offline suite **215 passed**; live tests **2 passed**.
 
+### Fresh qwen3 report with all changes, default prompt (2026-12-31)
+Run `runs/qwen3-full-003`: qwen3:30b, prompt-0.2.0 (fingerprint verified `5b422062…`), rubric 0.2.0, 15 selected candidates + 1 control packet. COMPLETE 16/16 packets, 12 delivered, 7 rejected (5 offset mismatches, 1 quote not found, 1 unsupported number), 4 anchors corrected, 18 abstentions; no meaning flags.
+
+10 of 12 findings are word-for-word identical to findings in `qwen3-full-001`, so their owner scores were carried over (marked `carried_from` in `runs/qwen3-full-003-scorecard.owner.json`). The owner scored the 2 new ones: the rewritten trailing-clause finding (the example now reorders the sentence instead of replacing the phrase) and a new repeated low/lower-position opener group. Both met all five criteria.
+
+| | qwen3-full-001 (17 packets) | qwen3-full-003 (16 packets) |
+|---|---|---|
+| Change suggestions meeting all five criteria | 9 / 16 | **7 / 9** |
+| "Keep" findings, restraint judged right | 3 / 3 | 3 / 3 |
+| Suggestions failing any criterion | 7 | 2 (a participle example on voice; a list rewrite) |
+
+The two filler-word groups are no longer sent (D51). That removed 3 suggestions the owner would act on and 6 they would not. One new useful group took a freed slot.
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.
