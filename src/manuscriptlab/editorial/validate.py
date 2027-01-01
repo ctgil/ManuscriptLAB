@@ -152,9 +152,9 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
     if not f["anchors"]:
         return "no anchors"
     supplied = set(packet["supplied_paragraphs"])
-    menu: dict[str, set[str]] = {}
+    menu: dict[str, list[tuple[int, int]]] = {}
     for m in packet.get("model_view", {}).get("anchor_menu", []):
-        menu.setdefault(m["paragraph_id"], set()).add(m["quote"])
+        menu.setdefault(m["paragraph_id"], []).append((m["start"], m["end"]))
     fixed = []
     for a in f["anchors"]:
         if not isinstance(a, dict) or not isinstance(a.get("paragraph_id"), str) or not isinstance(a.get("quote"), str):
@@ -168,11 +168,13 @@ def check_finding(f, packet: dict, doc_blocks: dict) -> str | None:
             return "unknown paragraph"
         in_range = 0 <= a["start"] < a["end"] <= len(b.text)
         if not in_range or b.text[a["start"]:a["end"]] != a["quote"]:
-            # D37 offset correction: never alters the quote. Allowed only when the quote is verbatim, was offered
-            # in this packet's anchor menu for this paragraph, and occurs exactly once in the paragraph.
+            # D37/D55 offset correction: never alters the quote. Allowed only when the quote is verbatim, occurs
+            # exactly once in the paragraph, and that one occurrence lies inside text this packet's anchor menu
+            # offered for the paragraph (a whole menu quote, or part of one such as a sentence without its period).
             q = a["quote"]
-            i = b.text.find(q) if q else -1
-            if i >= 0 and q in menu.get(a["paragraph_id"], ()) and b.text.find(q, i + 1) == -1:
+            i = b.text.find(q) if q.strip() else -1
+            offered = i >= 0 and any(s0 <= i and i + len(q) <= e0 for s0, e0 in menu.get(a["paragraph_id"], ()))
+            if offered and b.text.find(q, i + 1) == -1:
                 a = dict(a, start=i, end=i + len(q), repaired_from=[a["start"], a["end"]])
             elif not in_range:
                 return "anchor offsets out of range"

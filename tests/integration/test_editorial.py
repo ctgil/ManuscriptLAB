@@ -74,9 +74,6 @@ def test_legitimate_finding_accepted_with_deterministic_id(plan, dx):
 
 @pytest.mark.parametrize("mutate,reason", [
     (lambda f: f["anchors"][0].update(quote="She danced on the moon"), "quote not found in source paragraph"),
-    # a real substring that was NOT offered in the anchor menu, at wrong offsets: never corrected (D37)
-    (lambda f: f["anchors"][0].update(quote=f["anchors"][0]["quote"][:-1], start=f["anchors"][0]["start"] + 1,
-                                      end=f["anchors"][0]["end"]), "quote does not match source at offsets"),
     (lambda f: f.update(evidence_ids=["E-999999"]), "unknown evidence ID"),
     (lambda f: f["anchors"][0].update(paragraph_id="S0007-P0005"), "anchor outside supplied spans"),
     (lambda f: f.update(severity="critical"), "unknown severity"),
@@ -122,6 +119,57 @@ def test_menu_quote_occurring_twice_in_paragraph_is_not_corrected(plan, dx):
                                            "end": text.find(word) + len(word), "quote": word, "kind": "occurrence"})
     bad = good(p)
     bad["anchors"] = [{"paragraph_id": occ["paragraph_id"], "start": len(text) - 1, "end": len(text), "quote": word}]
+    r = val(p, env(p, [bad]), dx)
+    assert r.accepted == [] and r.rejected[0]["reason"] == "quote does not match source at offsets"
+
+
+def _sentence_entry(p, dx, min_len=20):
+    blocks = dx.doc.block_index()
+    for s in p["model_view"]["anchor_menu"]:
+        t = blocks[s["paragraph_id"]].text
+        if s["kind"] == "sentence" and len(s["quote"]) >= min_len and s["quote"][-1] in ".!?\"" and t.count(s["quote"][:-1]) == 1:
+            return s, t
+    pytest.skip("no suitable sentence entry in fixture packet")
+
+
+def test_offered_sentence_without_final_punctuation_is_corrected(plan, dx):
+    """D55: the model trims the period off an offered sentence but keeps the sentence's offsets -> corrected."""
+    p = next(x for x in plan["packets"] if x["kind"] == "evidence")
+    s, _ = _sentence_entry(p, dx)
+    bad = good(p)
+    bad["anchors"] = [{"paragraph_id": s["paragraph_id"], "start": s["start"], "end": s["end"], "quote": s["quote"][:-1]}]
+    r = val(p, env(p, [bad]), dx)
+    assert r.rejected == [] and len(r.accepted) == 1
+    got = r.accepted[0]["anchors"][0]
+    assert got["quote"] == s["quote"][:-1]  # quote never altered
+    assert (got["start"], got["end"]) == (s["start"], s["end"] - 1) and got["repaired_from"] == [s["start"], s["end"]]
+
+
+def test_unique_part_of_offered_sentence_is_corrected(plan, dx):
+    p = next(x for x in plan["packets"] if x["kind"] == "evidence")
+    s, t = _sentence_entry(p, dx)
+    words = s["quote"].split()
+    part = next((" ".join(words[i:i + 3]) for i in range(len(words) - 2) if t.count(" ".join(words[i:i + 3])) == 1), None)
+    if part is None:
+        pytest.skip("no unique three-word part")
+    bad = good(p)
+    bad["anchors"] = [{"paragraph_id": s["paragraph_id"], "start": s["start"], "end": s["start"] + len(part), "quote": part}]
+    got = val(p, env(p, [bad]), dx).accepted[0]["anchors"][0]
+    i = t.find(part)
+    assert (got["start"], got["end"], got["quote"]) == (i, i + len(part), part)
+
+
+def test_unique_quote_outside_offered_text_is_not_corrected(plan, dx):
+    import copy
+    p = copy.deepcopy(next(x for x in plan["packets"] if x["kind"] == "evidence"))
+    s, t = _sentence_entry(p, dx)
+    q = s["quote"][:-1]
+    # Remove every menu entry covering this sentence: the quote is verbatim and unique but was not offered.
+    i = t.find(q)
+    p["model_view"]["anchor_menu"] = [m for m in p["model_view"]["anchor_menu"]
+                                      if not (m["paragraph_id"] == s["paragraph_id"] and m["start"] <= i and i + len(q) <= m["end"])]
+    bad = good(p)
+    bad["anchors"] = [{"paragraph_id": s["paragraph_id"], "start": s["start"], "end": s["end"], "quote": q}]
     r = val(p, env(p, [bad]), dx)
     assert r.accepted == [] and r.rejected[0]["reason"] == "quote does not match source at offsets"
 

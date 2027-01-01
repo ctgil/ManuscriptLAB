@@ -203,6 +203,21 @@ Run `runs/qwen3-full-003`: qwen3:30b, prompt-0.2.0 (fingerprint verified `5b4220
 
 The two filler-word groups are no longer sent (D51). That removed 3 suggestions the owner would act on and 6 they would not. One new useful group took a freed slot.
 
+### Recovering offset-mismatch rejections (2027-01-01)
+Problem: in `qwen3-full-003`, 5 of 7 rejected findings failed only because the model's quote was a shortened form of text the packet offered (an offered sentence without its final period or closing quotation mark, or part of an offered phrase) while it kept the offered offsets. D37 corrected offsets only for an exact menu quote.
+
+Change (D55): correct the offsets when the verbatim quote occurs once in the paragraph and lies inside offered text; the quote is never altered. Tests: trimmed offered sentence corrected; unique part of an offered sentence corrected; verbatim unique quote outside offered text still rejected. One parametrized case that expected the old rejection was removed (now covered by the outside-offered-text test). Offline suite **217 passed**; live tests **2 passed**. Replaying the saved `qwen3-full-003` responses offline: 17 accepted (was 12), rejections 2 (quote not found; unsupported number).
+
+Run `runs/qwen3-full-004` (same command and settings as 003): COMPLETE 16/16 packets, **17 delivered, 2 rejected**, 16 anchors corrected; no meaning flags. 12 findings are word-for-word identical to scored ones (scores carried over); the 5 new ones are exactly the recovered findings. Owner scored 4 of them; the owner delegated the fifth to Claude, and that score is marked as Claude's, not owner gold (`runs/qwen3-full-004-scorecard.owner.json`).
+
+| | qwen3-full-003 | qwen3-full-004 |
+|---|---|---|
+| Change suggestions meeting all five criteria | 7 / 9 | **9 / 13** |
+| "Keep" findings, restraint judged right | 3 / 3 | 4 / 4 |
+| Rejected | 7 | 2 |
+
+Recovered: two useful repeated-phrase groups (all criteria met) and one correct "keep". Two recovered suggestions fail a criterion: a figurative-comparison group where one anchored passage is not a comparison (owner agrees with the advice itself), and a trailing-description group whose example cuts a clause instead of rephrasing it (Claude's delegated score: voice N, restraint partly).
+
 ### Not done / pending
 - M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.
