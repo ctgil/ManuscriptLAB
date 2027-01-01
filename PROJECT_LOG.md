@@ -218,7 +218,26 @@ Run `runs/qwen3-full-004` (same command and settings as 003): COMPLETE 16/16 pac
 
 Recovered: two useful repeated-phrase groups (all criteria met) and one correct "keep". Two recovered suggestions fail a criterion: a figurative-comparison group where one anchored passage is not a comparison (owner agrees with the advice itself), and a trailing-description group whose example cuts a clause instead of rephrasing it (Claude's delegated score: voice N, restraint partly).
 
+### M3 started: owner-reviewed synthetic suite frozen (2027-01-01)
+Owner decisions: synthetic suite first; Claude drafts labels, owner confirms or changes them.
+
+- New fixture `tests/fixtures/m3_suite.epub`: six short chapters of original prose (a town clock repair), with planted issues for every implemented rule, intentional repetitions, clean passages and ambiguous cases. Existing fixtures unchanged (digests verified).
+- Labels: `tests/evaluation/m3/labels.py` (draft + per-item owner decisions), built by `tests/evaluation/m3/build_suite.py` (offsets computed, `--freeze` refuses unless every item has an owner decision and confirmed annotations).
+- Owner review, chapter by chapter: 43 items final (22 real problems, 19 leave alone, 2 ambiguous; dev 21, holdout 22). The owner changed 6 proposed problems or ambiguous cases to leave alone, with reasons (staccato work rhythm, a procedural "Then" litany, a cadence that mirrors the clock, a speech triple that is character voice, a lecture that is characterization, a callback), added three items outside the current rubric, and proposed two annotation fields (D56).
+- Scorer extended (D57). Tests: offline suite **223 passed**.
+
+Arm B (deterministic candidates only) on the frozen suite, `runs/m3-eval-B-001`:
+
+| | dev | holdout | all |
+|---|---|---|---|
+| Recall | 7/12 | 6/10 | 13/22 = 0.59 |
+| Recall, implemented rules | 7/11 | 6/9 | 13/20 = 0.65 |
+| Precision (per distinct span) | 7/37 | 6/65 | 13/102 = 0.13 |
+| Leave-alone controls hit | 5/8 | 6/11 | 11/19 = 0.58 |
+
+As expected for a candidate detector: it finds surface patterns and cannot judge literary function, so it flags most of the owner's purposeful repetitions. Arms A (model, plain context) and C (hybrid) still to run; the arm-A runner is not yet built.
+
 ### Not done / pending
-- M3 owner evaluation (labels, adjudication, arm A runner) — stopped by design.
+- M3: suite frozen and arm B scored; arm-A runner, arms A and C runs, and owner adjudication of recommendations still to do.
 - Up to quality iteration 1, no private manuscript text was read. From iteration 1, the owner authorized Claude Code to read the private run outputs (D38); model inference stayed local. epub-editor and other projects unchanged.
 - Owner human assessment of iteration-1 findings (template provided).

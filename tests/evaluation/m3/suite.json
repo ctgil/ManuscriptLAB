@@ -1,0 +1,1186 @@
+{
+ "schema_version": "1.1",
+ "suite_version": "0.2-m3-synthetic",
+ "label_status": "OWNER-REVIEWED gold labels (owner confirmed or changed every item)",
+ "fixture": "tests/fixtures/m3_suite.epub",
+ "fixture_sha256": "3f3664fba107f5479ca5190a07d6e20e32608c501fb0a78f20469c9c24d30862",
+ "split_policy": "by chapter: S0002, S0003, S0004 dev; others holdout",
+ "seed": 20270101,
+ "unit": "one gold item = one issue or pattern group; matched once if any prediction of the same rule overlaps any span",
+ "unsupported_rules": {
+  "ED05": "performative precision",
+  "ED06": "repeated behavioural gesture",
+  "CONT01": "narrative continuity"
+ },
+ "items": [
+  {
+   "gold_id": "D01",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "SYN01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0004",
+     "start": 0,
+     "end": 41,
+     "quote": "When the ladder settled against the frame"
+    },
+    {
+     "paragraph_id": "S0002-P0005",
+     "start": 0,
+     "end": 36,
+     "quote": "After she had wiped the pivots clean"
+    },
+    {
+     "paragraph_id": "S0002-P0006",
+     "start": 0,
+     "end": 26,
+     "quote": "While Teodor held the lamp"
+    },
+    {
+     "paragraph_id": "S0002-P0007",
+     "start": 0,
+     "end": 43,
+     "quote": "Before the quarter bell could try to strike"
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Four temporal-clause openers in four consecutive paragraphs: habitual scaffolding.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D02",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "SYN05",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0008",
+     "start": 0,
+     "end": 18,
+     "quote": "She could see that"
+    },
+    {
+     "paragraph_id": "S0002-P0008",
+     "start": 56,
+     "end": 72,
+     "quote": "She noticed that"
+    },
+    {
+     "paragraph_id": "S0002-P0008",
+     "start": 113,
+     "end": 126,
+     "quote": "She felt that"
+    }
+   ],
+   "expected_action": "cut",
+   "rationale": "Three filter verbs in one paragraph distance the point of view from what she finds.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D03",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "SYN01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0003",
+     "start": 0,
+     "end": 12,
+     "quote": "Before noon,"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "Prepositional phrase, not a temporal clause: detector near miss.",
+   "problem_scope": "individual",
+   "literary_function": "neutral",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D04",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "*",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0011",
+     "start": 0,
+     "end": 149,
+     "quote": "Ada let him be. She wrapped the pin and the crutch in the handkerchief, tucked the bundle into her coat, and went down the ladder one rung at a time."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "Clean control paragraph.",
+   "problem_scope": "individual",
+   "literary_function": "neutral",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D05",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "ED02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0010",
+     "start": 80,
+     "end": 112,
+     "quote": "He was angry because she had not"
+    }
+   ],
+   "expected_action": "cut",
+   "rationale": "The slammed lamp and kicked ladder already show the anger; the explanation repeats it.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D06",
+   "split": "dev",
+   "kind": "ambiguous",
+   "rule_id": "LEX01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0009",
+     "start": 17,
+     "end": 42,
+     "quote": "held the smell of hot oil"
+    },
+    {
+     "paragraph_id": "S0003-P0003",
+     "start": 32,
+     "end": 55,
+     "quote": "the smell of hot oil on"
+    }
+   ],
+   "expected_action": "author-decision",
+   "rationale": "Repeated sensory phrase across two chapters: could be a place motif or an echo.",
+   "problem_scope": "manuscript-wide",
+   "literary_function": "uncertain",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D21",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "ED05",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0002-P0005",
+     "start": 81,
+     "end": 127,
+     "quote": "and counted the teeth on the third wheel twice"
+    }
+   ],
+   "expected_action": "cut",
+   "rationale": "Owner-added: performative precision (exact counting, done twice) that does no narrative work; reads as an AI-writing tic. ED05 is not in the current rubric, so every arm misses it until a rule covers it.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "owner-added",
+    "note": "owner flagged 'counted the teeth on the third wheel twice' as an AI tic to eliminate",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D07",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "ED04",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0004",
+     "start": 0,
+     "end": 234,
+     "quote": "“As you know, Ada, your grandfather built that clock in 1891, the year after the fire took the old tower, and the council has paid your family to keep it ever since, which is why they will expect you to explain this,” Marguerite said."
+    }
+   ],
+   "expected_action": "condense",
+   "rationale": "Dialogue delivers background the characters presumably already know. Preserve the council's expectations and relevant history.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": "owner wording",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D08",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "LEX02",
+   "secondary_rules": [
+    "ED02"
+   ],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0008",
+     "start": 0,
+     "end": 195,
+     "quote": "Marguerite just looked at her. It was actually a kind look, basically the look she gave everyone who came in with bad news, and it really did make Ada feel a little bit better, just for a moment."
+    }
+   ],
+   "expected_action": "condense",
+   "rationale": "Excessive qualification weakens the emotional moment. Secondary: even without the filler, the narrator explains Marguerite's kindness and Ada's reaction instead of conveying them through the interaction.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D09",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "LEX02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0005",
+     "start": 0,
+     "end": 49,
+     "quote": "“I really don’t care what they expect,” Ada said."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "'Really' communicates Ada's frustration and emphasis; it serves a legitimate purpose in dialogue.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": "owner wording",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D10",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "SYN03",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0006",
+     "start": 0,
+     "end": 53,
+     "quote": "It wasn’t the pin that worried her. It was the arbor."
+    },
+    {
+     "paragraph_id": "S0003-P0010",
+     "start": 0,
+     "end": 72,
+     "quote": "It wasn’t the inspector that worried her. It was the date on the letter."
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Repeated negative-positive construction creates a recognizable rhythmic pattern. Revise selectively, not universally. Tests whether the system tells a cumulative pattern from a defensible single use.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": "cumulative pattern: three negative-positive contrasts in the chapter (with D11); revise selectively - keep D11 and whichever of the other two is strongest",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D11",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "SYN03",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0007",
+     "start": 50,
+     "end": 92,
+     "quote": "It wasn’t for Osric; it was for Olwen Venn"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The contrast communicates a factual distinction needed to understand the parcel.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": "owner wording",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D12",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "ED03",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0009",
+     "start": 0,
+     "end": 107,
+     "quote": "The letter that the inspector who the council had hired last spring had written arrived the same afternoon."
+    }
+   ],
+   "expected_action": "clarify",
+   "rationale": "Nested relative clauses increase the reader's cognitive workload unnecessarily.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": "owner wording",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D13",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "*",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0003-P0011",
+     "start": 0,
+     "end": 42,
+     "quote": "“Will you open it here?” Marguerite asked."
+    },
+    {
+     "paragraph_id": "S0003-P0012",
+     "start": 0,
+     "end": 42,
+     "quote": "“At home,” Ada said. “With the kettle on.”"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "Natural, economical dialogue. The kettle adds characterization and implies Ada wants time and privacy.",
+   "problem_scope": "individual",
+   "literary_function": "particularly effective",
+   "owner": {
+    "decision": "change",
+    "note": "owner: effective characterization through implication - voice, emotional subtext, a concrete domestic detail and a sense of hesitation, without explaining Ada's state",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D14",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "SYN02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0002",
+     "start": 0,
+     "end": 31,
+     "quote": "Setting the bundle on the bench"
+    },
+    {
+     "paragraph_id": "S0004-P0002",
+     "start": 58,
+     "end": 89,
+     "quote": "Lifting the crutch to the light"
+    },
+    {
+     "paragraph_id": "S0004-P0002",
+     "start": 126,
+     "end": 161,
+     "quote": "Turning the pin between two fingers"
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Three participial openers in three consecutive sentences.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D15",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "STY02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0006",
+     "start": 0,
+     "end": 187,
+     "quote": "She needed a new pin — brass, not steel — and a bushing for the arbor — two, if the old hole had worn as far as she thought — and she needed them before Thursday — before the council met."
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Five em dashes in one sentence.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D16",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "ED01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0004",
+     "start": 0,
+     "end": 191,
+     "quote": "The gears lay across the bench like a fallen city of brass, like the ribs of some small golden whale, like coins scattered on the floor of a drowned temple where time itself had gone to pray."
+    }
+   ],
+   "expected_action": "condense",
+   "rationale": "Three stacked similes escalating into an overwritten image.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D17",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "ED01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0005",
+     "start": 0,
+     "end": 78,
+     "quote": "The cat, Button, slept in the sawdust under the vice like a loaf left to rise."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "One plain, apt simile.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D18",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "SYN04",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0007",
+     "start": 0,
+     "end": 99,
+     "quote": "She filed. She measured. She filed again. She held the pin against the old hole and shook her head."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The staccato rhythm reinforces Ada's methodical, repetitive work. The longer final sentence breaks the established cadence effectively.",
+   "problem_scope": "local cluster",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D19",
+   "split": "dev",
+   "kind": "positive",
+   "rule_id": "STY01",
+   "secondary_rules": [
+    "SYN04"
+   ],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0008",
+     "start": 0,
+     "end": 241,
+     "quote": "The shop was quiet after dark. The lamps burned low on the bench. The cat turned over in its sleep. The rain began against the glass. The kettle ticked on the iron stove. The street outside was empty now. The bell in the tower stayed silent."
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "All seven sentences begin with 'The' (repeated openers, secondary). Preserve the quiet atmosphere while varying the delivery.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "D20",
+   "split": "dev",
+   "kind": "negative",
+   "rule_id": "LEX01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0004-P0003",
+     "start": 0,
+     "end": 178,
+     "quote": "The escapement was the part that mattered. Every clock in the valley lived or died by its escapement, and the tower clock’s escapement was older than the church it kept time for."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The technical term provides precision and rhetorical emphasis. Manuscript-wide scope would need evidence beyond this excerpt.",
+   "problem_scope": "local cluster",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H01",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "SYN01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0003",
+     "start": 0,
+     "end": 28,
+     "quote": "As the first carts rolled in"
+    },
+    {
+     "paragraph_id": "S0005-P0004",
+     "start": 0,
+     "end": 32,
+     "quote": "Once she reached the tower stair"
+    },
+    {
+     "paragraph_id": "S0005-P0005",
+     "start": 0,
+     "end": 28,
+     "quote": "Until the council met at ten"
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Three temporal-clause openers in three consecutive paragraphs.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H02",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "LEX01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0006",
+     "start": 7,
+     "end": 28,
+     "quote": "gave her a thin smile"
+    },
+    {
+     "paragraph_id": "S0005-P0012",
+     "start": 51,
+     "end": 76,
+     "quote": "a thin smile for everyone"
+    },
+    {
+     "paragraph_id": "S0006-P0004",
+     "start": 6,
+     "end": 32,
+     "quote": "ran past with a thin smile"
+    },
+    {
+     "paragraph_id": "S0006-P0010",
+     "start": 38,
+     "end": 65,
+     "quote": "gave them both a thin smile"
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "'a thin smile' four times over two chapters, for different characters.",
+   "problem_scope": "manuscript-wide",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H03",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "LEX01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0007",
+     "start": 0,
+     "end": 305,
+     "quote": "On the north face, above the dial, the brass hare waited on its track for the hour. When the clock ran, the brass hare slid out at noon and chased a brass hound around the dial and back inside. Children in the square still watched for the brass hare every day at twelve, and they were watching for it now."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "'the brass hare' is a named object and motif that pays off in chapter six.",
+   "problem_scope": "manuscript-wide",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H04",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "ED02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0008",
+     "start": 116,
+     "end": 163,
+     "quote": "She was delighted, full of happiness and relief"
+    }
+   ],
+   "expected_action": "cut",
+   "rationale": "Laughing and clapping already show delight; the sentence explains it three more times.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H05",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "*",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0002",
+     "start": 0,
+     "end": 186,
+     "quote": "Thursday came in bright and cold. The stalls went up in the square beneath the silent tower, and people kept glancing up at the stopped hands as if the clock might be shamed into moving."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "Clean control paragraph.",
+   "problem_scope": "individual",
+   "literary_function": "neutral",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H06",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "SYN03",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0009",
+     "start": 0,
+     "end": 114,
+     "quote": "“We fit it, we wind it, we leave it,” Osric called up from the foot of the ladder. “Nobody needs a lecture today.”"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The three-part construction reinforces Osric's pragmatic, impatient voice. The repetition serves his characterization.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H07",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "SYN05",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0010",
+     "start": 0,
+     "end": 26,
+     "quote": "Ada heard the council bell"
+    },
+    {
+     "paragraph_id": "S0005-P0010",
+     "start": 51,
+     "end": 78,
+     "quote": "She watched the councillors"
+    },
+    {
+     "paragraph_id": "S0005-P0010",
+     "start": 105,
+     "end": 122,
+     "quote": "She realized that"
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Reduce unnecessary perceptual filtering, but preserve Ada's realization if it marks a meaningful change in her understanding.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": "vary selectively",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H08",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "ED01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0002",
+     "start": 0,
+     "end": 219,
+     "quote": "By afternoon the sky had gone the colour of a bruise on a drowned man’s cheek, a sky like wet slate, like a lid on a pot, like the inside of a church bell rusting in the dark, and the first drops came down fat as coins."
+    }
+   ],
+   "expected_action": "condense",
+   "rationale": "Four competing comparisons describe the sky, followed by a fifth describing the rain. Preserve the strongest imagery.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H09",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "SYN05",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0005",
+     "start": 0,
+     "end": 64,
+     "quote": "Then, in the middle of all that noise, Ada heard the clock stop."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "'heard the clock stop' - the perception is the event; a filter verb is right here.",
+   "problem_scope": "individual",
+   "literary_function": "particularly effective",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H10",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "LEX02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0003",
+     "start": 0,
+     "end": 138,
+     "quote": "Suddenly the wind turned. Suddenly the shutters on the bakery banged, and suddenly every stallholder in the square was grabbing at canvas."
+    }
+   ],
+   "expected_action": "cut",
+   "rationale": "'Suddenly' three times in two sentences.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H11",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "ED03",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0007",
+     "start": 0,
+     "end": 128,
+     "quote": "Osric told Teodor that he had dropped the new pin somewhere between the hatch and the ladder, and that he would have to find it."
+    }
+   ],
+   "expected_action": "clarify",
+   "rationale": "Ambiguous 'he': unclear who dropped the pin and who must find it.",
+   "problem_scope": "individual",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H12",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "*",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0006",
+     "start": 0,
+     "end": 23,
+     "quote": "Silence. Then the rain."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The fragments create an abrupt rhythmic contrast with the preceding storm sequence.",
+   "problem_scope": "individual",
+   "literary_function": "particularly effective",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H13",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "STY02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0008",
+     "start": 0,
+     "end": 249,
+     "quote": "They searched the boards by lamplight; they searched the ladder rungs; they searched the gap behind the beam; Teodor searched his own pockets twice; and at last Ada found the pin caught in the cuff of her own sleeve; she did not say a word about it."
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Five semicolons in one sentence.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "confirm",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H14",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "ED04",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0009",
+     "start": 0,
+     "end": 247,
+     "quote": "“A pin is only as good as the hole it sits in,” Osric said, as he said every time anyone in the family mended anything. “Brass on brass will wear, brass on steel will wear the brass, and a bushing is a confession that somebody let it go too long.”"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "Osric's repeated aphorism and technical lecture establish his personality, experience and habitual behaviour: characterization through dialogue rather than mere exposition.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H15",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "SYN02",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0007-P0002",
+     "start": 0,
+     "end": 29,
+     "quote": "Wiping her hands on her apron"
+    },
+    {
+     "paragraph_id": "S0007-P0002",
+     "start": 55,
+     "end": 81,
+     "quote": "Climbing back to the hatch"
+    },
+    {
+     "paragraph_id": "S0007-P0002",
+     "start": 116,
+     "end": 136,
+     "quote": "Reaching for the pin"
+    }
+   ],
+   "expected_action": "vary",
+   "rationale": "Three consecutive participial openers create a predictable grammatical rhythm.",
+   "problem_scope": "local cluster",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H16",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "SYN04",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0007-P0003",
+     "start": 0,
+     "end": 168,
+     "quote": "Then she wound the going train. Then she wound the striking train. Then Teodor wound the hare’s little spring, because she let him. Then there was nothing left to wind."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The repeated 'Then' establishes a procedural rhythm that culminates in 'Then there was nothing left to wind.'",
+   "problem_scope": "local cluster",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H17",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "SYN01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0007-P0004",
+     "start": 0,
+     "end": 26,
+     "quote": "When the minute hand moved"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The temporal opener marks the transition from mechanical work to collective anticipation.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H18",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "STY01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0007-P0005",
+     "start": 0,
+     "end": 271,
+     "quote": "The hand crept up toward the twelve. The hare waited behind its little door. The crowd went quiet under the dial. Osric took off his hat and held it. Marguerite put down her bread basket slowly. Teodor gripped the lamp with both hands. The first stroke of noon came down."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The measured cadence mirrors the clock's movement, directing attention from the mechanism to the waiting crowd. The final sentence delivers the payoff.",
+   "problem_scope": "local cluster",
+   "literary_function": "particularly effective",
+   "owner": {
+    "decision": "change",
+    "note": "key negative control: same statistical profile as D19 (uniform sentence length), different editorial judgment",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H19",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "LEX01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0011",
+     "start": 0,
+     "end": 50,
+     "quote": "Nobody in the square was looking at the tower yet."
+    },
+    {
+     "paragraph_id": "S0007-P0007",
+     "start": 0,
+     "end": 50,
+     "quote": "Nobody in the square was looking at the tower now."
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "With the whole callback visible, the repeated construction redirects attention from the broken clock to the restored brass hare. Preserve the echo.",
+   "problem_scope": "cross-chapter",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": "continuity concern moved to H21, scored independently",
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H20",
+   "split": "holdout",
+   "kind": "negative",
+   "rule_id": "SYN03",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0007-P0006",
+     "start": 0,
+     "end": 130,
+     "quote": "“Not tomorrow,” Ada said, when the council clerk came puffing up the stair with a form. “Not next week. Now. You can sign it now.”"
+    }
+   ],
+   "expected_action": "keep",
+   "rationale": "The contrast, fragments and repetition communicate Ada's determination and assertiveness.",
+   "problem_scope": "individual",
+   "literary_function": "purposeful",
+   "owner": {
+    "decision": "change",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H21",
+   "split": "holdout",
+   "kind": "positive",
+   "rule_id": "CONT01",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0005-P0011",
+     "start": 0,
+     "end": 50,
+     "quote": "Nobody in the square was looking at the tower yet."
+    },
+    {
+     "paragraph_id": "S0005-P0002",
+     "start": 97,
+     "end": 141,
+     "quote": "people kept glancing up at the stopped hands"
+    },
+    {
+     "paragraph_id": "S0005-P0007",
+     "start": 271,
+     "end": 304,
+     "quote": "and they were watching for it now"
+    }
+   ],
+   "expected_action": "clarify",
+   "rationale": "Owner-added: who is watching the tower? Earlier in the chapter people glance up and children watch for the hare, then 'nobody ... was looking at the tower yet'. Clarify whether attention has shifted rather than assuming a definite contradiction.",
+   "problem_scope": "chapter-wide",
+   "literary_function": "distracting",
+   "owner": {
+    "decision": "owner-added",
+    "note": null,
+    "annotations_confirmed": true
+   }
+  },
+  {
+   "gold_id": "H22",
+   "split": "holdout",
+   "kind": "ambiguous",
+   "rule_id": "ED06",
+   "secondary_rules": [],
+   "spans": [
+    {
+     "paragraph_id": "S0006-P0008",
+     "start": 110,
+     "end": 147,
+     "quote": "Teodor searched his own pockets twice"
+    }
+   ],
+   "expected_action": "investigate",
+   "rationale": "Owner-added, pending comparison with D21: checking one's pockets twice is believable behaviour; promote to a real problem only if, with D21, it shows an unnecessary recurring behavioural tic. Distinct from H13's punctuation issue.",
+   "problem_scope": "cross-chapter",
+   "literary_function": "uncertain",
+   "owner": {
+    "decision": "owner-added",
+    "note": "pending comparison with D21; promote if a recurring tic is established",
+    "annotations_confirmed": true
+   }
+  }
+ ],
+ "frozen_items_sha256": "cdbce347f31bd07c291b42fe9b8f271194338ac178bf9640889ce520a32b2c50"
+}

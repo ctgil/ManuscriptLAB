@@ -341,6 +341,128 @@ def injection_members() -> list[tuple[str, str]]:
             for i, ch in ((1, WEIR1), (2, WEIR2), (3, WEIR3))]
 
 
+# --------------------------------------------------------------------------------------------
+# M3 evaluation fixture: six short chapters of ORIGINAL synthetic prose with planted issues,
+# intentional repetitions, clean control passages and ambiguous cases. Labels live in
+# tests/evaluation/m3/labels.py. Chapters 1-3 are the dev split, 4-6 the held-out split.
+# --------------------------------------------------------------------------------------------
+def _ps(*paras: str) -> str:
+    return "".join(f"<p>{x}</p>" for x in paras)
+
+
+M3_CHAPTERS = [
+    ("Chapter One: The Tower Clock", _ps(
+        "Ada Venn had kept the town clock for eleven years, and in that time it had stopped only twice. The third time "
+        "was a Tuesday in March, at seven minutes past four, with the market half set up below and nobody yet looking at the tower.",
+        "Before noon, she had the ladder up and the inspection hatch unbolted, and Teodor was complaining about the cold.",
+        "When the ladder settled against the frame, she climbed the last rungs and put her shoulder to the hatch. The hinges "
+        "gave with a shriek that sent dust down into Teodor&#8217;s hair.",
+        "After she had wiped the pivots clean, she held the lamp close to the going train and counted the teeth on the third wheel twice.",
+        "While Teodor held the lamp, she tested the crutch with one finger and found it loose on its arbor.",
+        "Before the quarter bell could try to strike, she slipped the pin out and laid it on her handkerchief.",
+        "She could see that the pin had worn a flat on one side. She noticed that the arbor hole was oval now, not round. "
+        "She felt that the whole crutch had been working loose for months, perhaps since the winter.",
+        "The tower always held the smell of hot oil, even in March.",
+        "Teodor slammed the lamp down on the beam and kicked the ladder so hard it rang. He was angry because she had not "
+        "let him climb first, and the anger sat hot and heavy in his chest where he could feel it.",
+        "Ada let him be. She wrapped the pin and the crutch in the handkerchief, tucked the bundle into her coat, and went "
+        "down the ladder one rung at a time.",
+    )),
+    ("Chapter Two: The Post Office", _ps(
+        "The post office shared a wall with the bakery, and in winter Marguerite Pell kept the connecting hatch propped so the heat would come through.",
+        "Marguerite wrinkled her nose at the smell of hot oil on Ada&#8217;s sleeves and pushed a stool toward her with one foot.",
+        "&#8220;As you know, Ada, your grandfather built that clock in 1891, the year after the fire took the old tower, and the "
+        "council has paid your family to keep it ever since, which is why they will expect you to explain this,&#8221; Marguerite said.",
+        "&#8220;I really don&#8217;t care what they expect,&#8221; Ada said.",
+        "It wasn&#8217;t the pin that worried her. It was the arbor.",
+        "A parcel lay on the counter addressed to O. Venn. It wasn&#8217;t for Osric; it was for Olwen Venn on the mill road, "
+        "who shared the initial and no relation, and whose post came to Ada&#8217;s brother about once a month.",
+        "Marguerite just looked at her. It was actually a kind look, basically the look she gave everyone who came in with bad "
+        "news, and it really did make Ada feel a little bit better, just for a moment.",
+        "The letter that the inspector who the council had hired last spring had written arrived the same afternoon.",
+        "It wasn&#8217;t the inspector that worried her. It was the date on the letter.",
+        "&#8220;Will you open it here?&#8221; Marguerite asked.",
+        "&#8220;At home,&#8221; Ada said. &#8220;With the kettle on.&#8221;",
+    )),
+    ("Chapter Three: The Workshop", _ps(
+        "Setting the bundle on the bench, Ada lit the second lamp. Lifting the crutch to the light, she turned it slowly on "
+        "its arbor. Turning the pin between two fingers, she found the flat spot again and frowned at it.",
+        "The escapement was the part that mattered. Every clock in the valley lived or died by its escapement, and the tower "
+        "clock&#8217;s escapement was older than the church it kept time for.",
+        "The gears lay across the bench like a fallen city of brass, like the ribs of some small golden whale, like coins "
+        "scattered on the floor of a drowned temple where time itself had gone to pray.",
+        "The cat, Button, slept in the sawdust under the vice like a loaf left to rise.",
+        "She needed a new pin &#8212; brass, not steel &#8212; and a bushing for the arbor &#8212; two, if the old hole had worn "
+        "as far as she thought &#8212; and she needed them before Thursday &#8212; before the council met.",
+        "She filed. She measured. She filed again. She held the pin against the old hole and shook her head.",
+        "The shop was quiet after dark. The lamps burned low on the bench. The cat turned over in its sleep. The rain began "
+        "against the glass. The kettle ticked on the iron stove. The street outside was empty now. The bell in the tower stayed silent.",
+        "Near midnight Osric knocked, let himself in, and stood dripping on the mat with a covered dish. He had brought soup, "
+        "and he did not ask about the clock, which was the kindest thing anyone had done for her all day.",
+    )),
+    ("Chapter Four: Market Day", _ps(
+        "Thursday came in bright and cold. The stalls went up in the square beneath the silent tower, and people kept "
+        "glancing up at the stopped hands as if the clock might be shamed into moving.",
+        "As the first carts rolled in, Ada crossed the square with the new pin in a twist of paper.",
+        "Once she reached the tower stair, she found Teodor already waiting with both lamps trimmed.",
+        "Until the council met at ten, there was nothing to do but work, so they climbed.",
+        "Teodor gave her a thin smile and handed up the oil can.",
+        "On the north face, above the dial, the brass hare waited on its track for the hour. When the clock ran, the brass "
+        "hare slid out at noon and chased a brass hound around the dial and back inside. Children in the square still "
+        "watched for the brass hare every day at twelve, and they were watching for it now.",
+        "Below, Marguerite stood at the bakery step and laughed and clapped her gloved hands when she saw them at the hatch. "
+        "She was delighted, full of happiness and relief, because she was glad that someone was finally mending the clock.",
+        "&#8220;We fit it, we wind it, we leave it,&#8221; Osric called up from the foot of the ladder. &#8220;Nobody needs a lecture today.&#8221;",
+        "Ada heard the council bell ring across the square. She watched the councillors file in through the arch. She "
+        "realized that they would want an answer before the hare ran again.",
+        "Nobody in the square was looking at the tower yet.",
+        "Marguerite&#8217;s sister passed below with a basket and a thin smile for everyone.",
+    )),
+    ("Chapter Five: The Storm", _ps(
+        "By afternoon the sky had gone the colour of a bruise on a drowned man&#8217;s cheek, a sky like wet slate, like a "
+        "lid on a pot, like the inside of a church bell rusting in the dark, and the first drops came down fat as coins.",
+        "Suddenly the wind turned. Suddenly the shutters on the bakery banged, and suddenly every stallholder in the square was grabbing at canvas.",
+        "Osric ran past with a thin smile and his collar up.",
+        "Then, in the middle of all that noise, Ada heard the clock stop.",
+        "Silence. Then the rain.",
+        "Osric told Teodor that he had dropped the new pin somewhere between the hatch and the ladder, and that he would have to find it.",
+        "They searched the boards by lamplight; they searched the ladder rungs; they searched the gap behind the beam; Teodor "
+        "searched his own pockets twice; and at last Ada found the pin caught in the cuff of her own sleeve; she did not say a word about it.",
+        "&#8220;A pin is only as good as the hole it sits in,&#8221; Osric said, as he said every time anyone in the family "
+        "mended anything. &#8220;Brass on brass will wear, brass on steel will wear the brass, and a bushing is a confession "
+        "that somebody let it go too long.&#8221;",
+        "Marguerite, at the foot of the stair, gave them both a thin smile.",
+    )),
+    ("Chapter Six: The Hour", _ps(
+        "Wiping her hands on her apron, Ada fitted the bushing. Climbing back to the hatch, she set the crutch on its arbor. "
+        "Reaching for the pin, she slid it home, and it seated with a click.",
+        "Then she wound the going train. Then she wound the striking train. Then Teodor wound the hare&#8217;s little spring, "
+        "because she let him. Then there was nothing left to wind.",
+        "When the minute hand moved, nobody in the square said anything at all.",
+        "The hand crept up toward the twelve. The hare waited behind its little door. The crowd went quiet under the dial. "
+        "Osric took off his hat and held it. Marguerite put down her bread basket slowly. Teodor gripped the lamp with both "
+        "hands. The first stroke of noon came down.",
+        "&#8220;Not tomorrow,&#8221; Ada said, when the council clerk came puffing up the stair with a form. &#8220;Not next "
+        "week. Now. You can sign it now.&#8221;",
+        "Nobody in the square was looking at the tower now. They were looking at the brass hare.",
+        "Ada packed her tools, let Teodor carry the heavier bag, and went down to buy Osric a bun for his trouble.",
+    )),
+]
+
+
+def m3_members() -> list[tuple[str, str]]:
+    n = len(M3_CHAPTERS)
+    items = [("nav", "nav.xhtml", "application/xhtml+xml", "nav")] + [
+        (f"k{i}", f"k{i}.xhtml", "application/xhtml+xml", "") for i in range(1, n + 1)]
+    nav = '<nav epub:type="toc"><ol>' + "".join(f'<li><a href="k{i}.xhtml">{i}</a></li>' for i in range(1, n + 1)) + "</ol></nav>"
+    return [("META-INF/container.xml", CONTAINER),
+            ("OEBPS/content.opf", opf3(items, [("nav", True)] + [(f"k{i}", True) for i in range(1, n + 1)],
+                                       title="The Clockmaker's Stair (synthetic M3 evaluation fixture)")),
+            ("OEBPS/nav.xhtml", xhtml("Contents", nav))] + [
+            (f"OEBPS/k{i}.xhtml", xhtml(title, f"<h1>{title}</h1>" + body, "bodymatter chapter"))
+            for i, (title, body) in enumerate(M3_CHAPTERS, 1)]
+
+
 def build_large(path: Path, target_words=30000):
     write_epub(path, large_members(target_words))
 
@@ -349,6 +471,7 @@ def main():
     write_epub(HERE / "synthetic.epub", synthetic_members())
     write_epub(HERE / "epub2.epub", epub2_members())
     write_epub(HERE / "injection.epub", injection_members())
+    write_epub(HERE / "m3_suite.epub", m3_members())
     bad = HERE / "bad"
     bad.mkdir(exist_ok=True)
     bad_fixtures(bad)
